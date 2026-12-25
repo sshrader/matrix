@@ -5,7 +5,7 @@
   var $ = function (id) { return document.getElementById(id); };
   var narrow = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var running = false, skip = false, coin = null, cluster = 'devnet', venue = null, started = Date.now();
+  var running = false, skip = false, skipped = false, coin = null, cluster = 'devnet', venue = null, started = Date.now();
 
   /* ---------- helpers ---------- */
   var HEX = '0123456789abcdef', B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
@@ -155,7 +155,7 @@
     newKey(); keySpin = false; drawCurve(); drawQubits(); link('', 'offline');
   }
   async function run() {
-    if (running) return; running = true; skip = false; reset();
+    if (running) return; running = true; skip = false; skipped = false; reset();
     var target = addr(), relay = '203.0.113.' + (10 + rnd(240)), port = 4000 + rnd(900);
     $('target').textContent = 'target ' + target.slice(0, 4) + '…' + target.slice(-4);
 
@@ -220,11 +220,14 @@
     await wait(500); flicker(); link('up', 'root');
     out('ACCESS GRANTED', 'big');
     await wait(900);
-    grant();
+    if (!skipped && window.MF_APPS) window.MF_APPS.badge('breach');
     running = false;
+    if (window.MF_APPS && window.MF_APPS.isOpen()) out('payload staged. press ' + $('payload').textContent + ' in the dock, or type ca.', 'h');
+    else grant();
   }
 
   function grant() {
+    if (window.MF_APPS) window.MF_APPS.close();
     $('grant').hidden = false;
     $('grantbig').textContent = 'Access granted';
     $('grantsub').textContent = 'Root shell open on mf-7. Payload staged.';
@@ -252,7 +255,7 @@
   $('again').addEventListener('click', function () { $('grant').hidden = true; out(''); run(); });
   $('close').addEventListener('click', function () { $('grant').hidden = true; $('cmd').focus(); });
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') { if (!$('grant').hidden) { $('grant').hidden = true; $('cmd').focus(); } else if (running) skip = true; }
+    if (e.key === 'Escape') { if (!$('grant').hidden) { $('grant').hidden = true; $('cmd').focus(); } else if (running) { skip = true; skipped = true; } }
   });
 
   /* ---------- commands ---------- */
@@ -262,7 +265,9 @@
       out('commands:', 'h');
       [['run', 'run the breach again'], ['ca', 'print the contract address'], ['whoami', 'who you are on this box'], ['ls', 'list files'],
        ['status', 'link and register status'], ['about', 'what this page is'], ['clear', 'clear the screen']].forEach(function (c) { out('  ' + pad(c[0], 10) + c[1], 'd'); });
-      out('Esc skips the animation.', 'd');
+      out('programs:', 'h');
+      [['crack', 'crack a wallet\'s password'], ['mine', 'mine a block with real SHA-256'], ['snipe', 'snipe the mempool (arcade)'], ['curve', 'curve lab'], ['keyspace', 'how big 2^256 is'], ['scores', 'leaderboards and badges']].forEach(function (c) { out('  ' + pad(c[0], 10) + c[1], 'd'); });
+      out('Esc skips the animation or closes a program.', 'd');
     },
     run: function () { if (running) out('already running. Esc to skip.', 'w'); else run(); },
     hack: function () { COMMANDS.run(); },
@@ -286,6 +291,7 @@
     },
     sudo: function () { out('already root.', 'd'); },
     clear: function () { log.textContent = ''; },
+    apps: function () { COMMANDS.help(); },
     exit: function () { out('connection held open.', 'd'); },
   };
   $('prompt').addEventListener('submit', function (e) {
@@ -295,7 +301,9 @@
     if (!raw) return;
     history.push(raw); hi = history.length;
     var parts = raw.split(/\s+/), cmd = parts[0].toLowerCase(), fn = COMMANDS[cmd];
-    if (fn) fn(parts.slice(1).join(' ')); else out(cmd + ': command not found. try help', 'r');
+    if (fn) fn(parts.slice(1).join(' '));
+    else if (window.MF_APPS && window.MF_APPS.names.indexOf(cmd) >= 0) { out('launching ' + cmd + '…', 'd'); window.MF_APPS.open(cmd); }
+    else out(cmd + ': command not found. try help', 'r');
   });
   $('cmd').addEventListener('keydown', function (e) {
     if (e.key === 'ArrowUp' && hi > 0) { hi--; this.value = history[hi]; e.preventDefault(); }
@@ -306,7 +314,11 @@
 
   fetch('/api/state').then(function (r) { return r.json(); }).then(function (j) {
     cluster = j.cluster; venue = j.venue;
-    if (j.coin && j.coin.mint) coin = j.coin;
+    if (j.coin && j.coin.mint) {
+      coin = j.coin;
+      var pb = $('payload'); pb.textContent = coin.symbol ? '$' + coin.symbol : 'payload'; pb.hidden = false;
+      pb.addEventListener('click', grant);
+    }
   }).catch(function () {});
 
   reset();

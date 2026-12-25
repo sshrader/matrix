@@ -42,6 +42,21 @@ Behind `/admin`, locked with `ADMIN_TOKEN`, is the TrumpPad launcher: launch a c
 4. It is dry run, then the wallet approves it.
 5. The server reads the launch from the chain before listing it. The newest listed coin becomes the terminal's payoff.
 
+## The dock
+
+Under the status bar, open from a button or by typing the name in the terminal. Code: `public/programs.js`.
+
+| Program | What it is |
+|---|---|
+| crack a wallet | A memory-dump password hack. Click a word to guess; a wrong guess shows how many letters are in the right place. Bracket pairs like `(..)` remove a wrong word or give attempts back. Three difficulties. |
+| mine a block | Real SHA-256 proof-of-work in a Web Worker (`public/miner-worker.js`), checked against the browser's own SHA-256. Each block links to the last one, so players build their own chain (kept in the browser). |
+| snipe the mempool | A 45-second arcade game: click whale transactions before they reach the next block and skip the red honeypots. |
+| curve lab | Real point addition and multiplication on y² = x³ + 7 over a small field, with the working shown, plus a find-k discrete log puzzle. |
+| keyspace | How long guessing a 256-bit key would take, with a slider for guesses per second. |
+| scores | The shared top ten for crack and snipe, and the player's badges (kept in their browser). |
+
+Scores are kept in `DATA_DIR/scores.json` (the `/data` volume on Railway). They are sent by the browser, so they are for fun, not proof: each address can post 40 an hour, handles are 2 to 12 letters, digits, `-` or `_`, and impossible scores are refused.
+
 ## The terminal
 
-`public/matrix.js` is the whole show. Commands: `help`, `run`, `ca`, `whoami`, `ls`, `cat`, `status`, `about`, `clear`. Esc skips the animation. Every address, key, IP and qubit count is random or made up, and the curve is y² = x³ + 7 over F₉₇.
+`public/matrix.js` is the whole show. Commands: `help`, `run`, `ca`, `whoami`, `ls`, `cat`, `status`, `about`, `clear`, and each program's name (`crack`, `mine`, `snipe`, `curve`, `keyspace`, `scores`). Esc skips the animation or closes a program. Every address, key, IP and qubit count is random or made up, and the curve is y² = x³ + 7 over F₉₇.

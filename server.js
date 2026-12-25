@@ -382,6 +382,32 @@ async function rpcProxy(req, res, cluster) {
   } catch (e) { send(res, 502, { error: 'The RPC did not answer.' }); }
 }
 
+// ---- public leaderboard for the dock games. Scores come from the browser, so this is for fun, not proof. ----
+const SCORE_FILE = path.join(DATA_DIR, 'scores.json');
+const GAMES = { crack: 20000, snipe: 2000000 }; // highest believable score for each
+const BAD_NAME = /nigg|fag|hitler|nazi|rape|kike|chink|cunt/i;
+function loadScores() { try { return JSON.parse(fs.readFileSync(SCORE_FILE, 'utf8')); } catch (e) { return {}; } }
+function scoresApi(req, res) {
+  const s = loadScores(), out = {};
+  for (const g of Object.keys(GAMES)) out[g] = (s[g] || []).slice(0, 10).map((e) => ({ name: e.name, score: e.score, at: e.at }));
+  send(res, 200, out);
+}
+async function postScore(req, res) {
+  if (!/^application\/json\b/i.test(String(req.headers['content-type'] || ''))) return send(res, 415, { error: 'Send JSON.' });
+  if (limited('score:' + clientIp(req), 40)) return send(res, 429, { error: 'Too many scores this hour. Try again later.' });
+  const b = await jsonBody(req, res, 500); if (!b) return;
+  if (!Object.prototype.hasOwnProperty.call(GAMES, b.game)) return send(res, 400, { error: 'Unknown game.' });
+  const name = text(b.name, 12);
+  if (!/^[A-Za-z0-9_-]{2,12}$/.test(name)) return send(res, 400, { error: 'Handle: 2 to 12 letters, digits, - or _.' });
+  if (BAD_NAME.test(name)) return send(res, 400, { error: 'Pick another handle.' });
+  const score = Math.round(Number(b.score));
+  if (!Number.isFinite(score) || score < 0 || score > GAMES[b.game]) return send(res, 400, { error: 'That score is out of range.' });
+  const s = loadScores(), entry = { name, score, at: Date.now() };
+  s[b.game] = (s[b.game] || []).concat(entry).sort((x, y) => y.score - x.score || x.at - y.at).slice(0, 50);
+  fs.writeFileSync(SCORE_FILE + '.tmp', JSON.stringify(s)); fs.renameSync(SCORE_FILE + '.tmp', SCORE_FILE);
+  send(res, 200, { rank: s[b.game].indexOf(entry) + 1 || null });
+}
+
 // ---- files ----
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
@@ -389,6 +415,8 @@ const STATIC = {
   '/matrix.css': ['matrix.css', 'text/css; charset=utf-8'],
   '/matrix.js': ['matrix.js', 'application/javascript; charset=utf-8'],
   '/admin.js': ['admin.js', 'application/javascript; charset=utf-8'],
+  '/programs.js': ['programs.js', 'application/javascript; charset=utf-8'],
+  '/miner-worker.js': ['miner-worker.js', 'application/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/fonts/vt323.woff2': ['fonts/vt323.woff2', 'font/woff2'],
   '/fonts/plex-mono-400.woff2': ['fonts/plex-mono-400.woff2', 'font/woff2'],
@@ -403,6 +431,8 @@ function serveFile(res, file, type, extra) {
 }
 
 const ROUTES = {
+  'GET /api/scores': scoresApi,
+  'POST /api/scores': postScore,
   'POST /api/admin/state': adminState,
   'POST /api/admin/challenge': challenge,
   'POST /api/admin/reserve': reserve,

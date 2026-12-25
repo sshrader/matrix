@@ -19,6 +19,15 @@
     <span class="link" id="link"><i></i><span id="linktxt">offline</span></span>
     <span class="tag">fiction</span>
   </header>
+  <nav class="dock" aria-label="Programs">
+    <button type="button" data-app="crack" title="Hack a wallet's password from a memory dump">crack a wallet</button>
+    <button type="button" data-app="mine" title="Real SHA-256 proof-of-work in your browser">mine a block</button>
+    <button type="button" data-app="snipe" title="Arcade: grab whale transactions before they confirm">snipe the mempool</button>
+    <button type="button" data-app="curve" title="Click around the curve Bitcoin uses">curve lab</button>
+    <button type="button" data-app="keyspace" title="How big 2^256 really is">keyspace</button>
+    <button type="button" data-app="scores" title="Leaderboards and badges">scores</button>
+    <button type="button" class="pay" id="payload" hidden>payload</button>
+  </nav>
 
   <main class="deck">
     <section class="term" aria-label="Terminal">
@@ -46,6 +55,11 @@
         <p class="read"><span id="kbits">0 / 256 bits</span><span id="target">target –</span></p>
       </section>
     </aside>
+
+    <section class="win" id="win" hidden role="dialog" aria-labelledby="wintitle">
+      <header class="winbar"><h2 id="wintitle"></h2><span class="winsub" id="winsub"></span><button type="button" class="ghost sm" id="winclose">close</button></header>
+      <div class="winbody" id="winbody"></div>
+    </section>
   </main>
 
   <div class="grant" id="grant" hidden>
@@ -62,6 +76,8 @@
   </div>
 
 </div>
+<div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="/matrix.js"></script>
+<script src="/programs.js"></script>
 </body>
 </html>

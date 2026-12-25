@@ -125,7 +125,17 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
 
   check('a coin can be taken off the list', (await post('/api/admin/remove', { id: rows[0].id })).status === 200 && (await pub()).coin.mint === la.mint);
 
-  for (const p of ['/', '/admin', '/matrix.js', '/matrix.css', '/admin.js', '/favicon.svg', '/fonts/vt323.woff2', '/api/health']) check('serves ' + p, (await fetch(base + p)).status === 200);
+  // Leaderboard.
+  const sc = async (body) => post('/api/scores', body, { admin: false });
+  check('a good score is posted', (await sc({ game: 'snipe', name: 'neo', score: 1200 })).json.rank === 1);
+  check('a higher score ranks first', (await sc({ game: 'snipe', name: 'trinity', score: 5000 })).json.rank === 1);
+  check('an unknown game is refused', (await sc({ game: 'chess', name: 'neo', score: 1 })).status === 400);
+  check('a bad handle is refused', (await sc({ game: 'crack', name: 'n', score: 1 })).status === 400 && (await sc({ game: 'crack', name: '<b>x</b>', score: 1 })).status === 400);
+  check('an impossible score is refused', (await sc({ game: 'crack', name: 'neo', score: 1e9 })).status === 400);
+  const board = await (await fetch(base + '/api/scores')).json();
+  check('the board lists names in order', board.snipe.map((e) => e.name).join() === 'trinity,neo' && Array.isArray(board.crack));
+
+  for (const p of ['/', '/admin', '/programs.js', '/miner-worker.js', '/matrix.js', '/matrix.css', '/admin.js', '/favicon.svg', '/fonts/vt323.woff2', '/api/health']) check('serves ' + p, (await fetch(base + p)).status === 200);
   check('an unknown path is 404', (await fetch(base + '/server.js')).status === 404);
 
   server.close(); rpc.close();
