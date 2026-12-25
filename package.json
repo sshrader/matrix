@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.js",
-    "test": "node test/server.test.js && node test/worker.test.cjs",
+    "test": "node test/server.test.js && node test/worker.test.cjs && node test/live.test.js",
     "test:guard": "esbuild test/guard.test.mjs --bundle --platform=node --outfile=dist/guard.test.cjs --log-level=warning && node dist/guard.test.cjs"
   },
   "engines": { "node": ">=20" },

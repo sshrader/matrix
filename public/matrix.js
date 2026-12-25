@@ -258,6 +258,23 @@
     if (e.key === 'Escape') { if (!$('grant').hidden) { $('grant').hidden = true; $('cmd').focus(); } else if (running) { skip = true; skipped = true; } }
   });
 
+  /* ---------- live trade tape: real buys and sells print in the log once the breach is done ---------- */
+  var tapeOn = true, tapeSince = Date.now(), tapeSeen = {};
+  function hookTape() {
+    if (!window.MF_LIVE) return;
+    window.MF_LIVE.on(function (d) {
+      if (!d || !d.trades) return;
+      var fresh = d.trades.filter(function (t) { return !tapeSeen[t.sig] && t.at >= tapeSince - 60000; }).reverse();
+      d.trades.forEach(function (t) { tapeSeen[t.sig] = 1; });
+      if (!tapeOn || running || (window.MF_APPS && window.MF_APPS.isOpen()) || !$('grant').hidden) return;
+      fresh.slice(-6).forEach(function (t) {
+        var tag = t.dev ? '  DEV' : t.sol >= 5 ? '  \u25C6 whale' : '';
+        out('>> intercepted  ' + pad(t.side === 'buy' ? 'BUY' : 'SELL', 5) + pad(window.MF_LIVE.fmt.solAmt(t.sol) + ' SOL', 12) + t.wallet + tag, t.dev ? 'r' : t.side === 'buy' ? 'h' : 'w');
+      });
+    });
+  }
+  window.addEventListener('load', hookTape);
+
   /* ---------- commands ---------- */
   var history = [], hi = 0;
   var COMMANDS = {
@@ -266,7 +283,9 @@
       [['run', 'run the breach again'], ['ca', 'print the contract address'], ['whoami', 'who you are on this box'], ['ls', 'list files'],
        ['status', 'link and register status'], ['about', 'what this page is'], ['clear', 'clear the screen']].forEach(function (c) { out('  ' + pad(c[0], 10) + c[1], 'd'); });
       out('programs:', 'h');
-      [['crack', 'crack a wallet\'s password'], ['mine', 'mine a block with real SHA-256'], ['snipe', 'snipe the mempool (arcade)'], ['curve', 'curve lab'], ['keyspace', 'how big 2^256 is'], ['scores', 'leaderboards and badges']].forEach(function (c) { out('  ' + pad(c[0], 10) + c[1], 'd'); });
+      out('coin:', 'h');
+      [['price', 'price, market cap and bonding curve'], ['scan', 'safety scan of the coin'], ['tape on|off', 'print live buys and sells here']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
+      [['live', 'the live coin view'], ['hands', 'diamond hands'], ['crack', 'crack a wallet\'s password'], ['mine', 'mine a block with real SHA-256'], ['snipe', 'snipe the mempool (arcade)'], ['curve', 'curve lab'], ['keyspace', 'how big 2^256 is'], ['scores', 'leaderboards and badges']].forEach(function (c) { out('  ' + pad(c[0], 10) + c[1], 'd'); });
       out('Esc skips the animation or closes a program.', 'd');
     },
     run: function () { if (running) out('already running. Esc to skip.', 'w'); else run(); },
@@ -289,6 +308,30 @@
       out('README', 'h');
       out('MF/OS is a fictional system and this is a scripted animation.', 'd');
     },
+    scan: function () {
+      var d = window.MF_LIVE && window.MF_LIVE.data();
+      if (!d || !d.coin) { out('no coin to scan yet.', 'w'); return; }
+      if (!d.safety) { out('chain not read yet. try again in a few seconds.', 'w'); return; }
+      var s = d.safety, rows = [
+        ['mint authority', s.mintRevoked == null ? null : s.mintRevoked ? ['revoked', 'ok'] : ['ACTIVE', 'r']],
+        ['freeze authority', s.freezeRevoked == null ? null : s.freezeRevoked ? ['revoked', 'ok'] : ['ACTIVE', 'r']],
+        ['dev wallet holds', s.devPct == null ? null : [s.devPct.toFixed(2) + '%', s.devPct > 10 ? 'r' : s.devPct > 5 ? 'w' : 'ok']],
+        ['top 10 wallets hold', s.top10Pct == null ? null : [s.top10Pct.toFixed(1) + '%', s.top10Pct > 40 ? 'r' : s.top10Pct > 25 ? 'w' : 'ok']]
+      ];
+      out('$ scan ' + d.coin.mint, 'h');
+      rows.forEach(function (r, i) { setTimeout(function () { var v = r[1]; out('  ' + pad(r[0], 22) + (v ? v[0] : 'not available'), v ? (v[1] === 'ok' ? 'ok' : v[1]) : 'd'); }, 260 * (i + 1)); });
+      if (window.MF_APPS) setTimeout(function () { window.MF_APPS.badge('scanner'); }, 1300);
+    },
+    price: function () {
+      var d = window.MF_LIVE && window.MF_LIVE.data(), f = window.MF_LIVE && window.MF_LIVE.fmt;
+      if (!d || !d.coin) { out('no coin yet.', 'w'); return; }
+      out((d.coin.symbol ? '$' + d.coin.symbol + '  ' : '') + f.priceOf(d) + '   mc ' + f.mcapOf(d), 'h');
+      if (d.curve) out('  curve ' + f.bar(d.curve.progress, narrow ? 14 : 24) + ' ' + d.curve.progress.toFixed(1) + '%' + (d.curve.complete ? '  graduated' : ''), 'd');
+    },
+    tape: function (a) {
+      tapeOn = !/off/i.test(a || '');
+      out('trade tape ' + (tapeOn ? 'on. new buys and sells print here.' : 'off.'), 'd');
+    },
     sudo: function () { out('already root.', 'd'); },
     clear: function () { log.textContent = ''; },
     apps: function () { COMMANDS.help(); },
@@ -302,7 +345,7 @@
     history.push(raw); hi = history.length;
     var parts = raw.split(/\s+/), cmd = parts[0].toLowerCase(), fn = COMMANDS[cmd];
     if (fn) fn(parts.slice(1).join(' '));
-    else if (window.MF_APPS && window.MF_APPS.names.indexOf(cmd) >= 0) { out('launching ' + cmd + '…', 'd'); window.MF_APPS.open(cmd); }
+    else if (window.MF_APPS && window.MF_APPS.has(cmd)) { out('launching ' + cmd + '…', 'd'); window.MF_APPS.open(cmd); }
     else out(cmd + ': command not found. try help', 'r');
   });
   $('cmd').addEventListener('keydown', function (e) {

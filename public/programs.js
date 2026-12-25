@@ -30,7 +30,10 @@
     ['chain', 'Chain of five', 'Mine five blocks on your chain'],
     ['sniper', 'Mempool sniper', 'Score 25,000 in snipe'],
     ['dlog', 'Discrete log', 'Find k in curve lab without brute force'],
-    ['vast', 'Too big to guess', 'Max out the attacker in keyspace']
+    ['vast', 'Too big to guess', 'Max out the attacker in keyspace'],
+    ['hands10', 'Diamond hands', 'Sell at 10x or more in diamond hands'],
+    ['rugged', 'Held to zero', 'Get rugged in diamond hands'],
+    ['scanner', 'Did your research', 'Run the safety scan on the live coin']
   ];
   function badge(id) {
     var got = store.get('badges', {});
@@ -61,6 +64,21 @@
     });
     box.appendChild(f);
     return f;
+  }
+
+  // Share buttons for a result: a link whose preview image shows the score.
+  function shareRow(box, game, value, text) {
+    var row = el('div', 'row share');
+    var who = function () {
+      var f = box.querySelector('.scoreform input'), v = f && f.value.trim();
+      return /^[A-Za-z0-9_-]{2,12}$/.test(v || '') ? v : store.get('handle', '') || 'anon';
+    };
+    var url = function () { return location.origin + '/s/' + game + '/' + Math.round(value) + '/' + encodeURIComponent(who()); };
+    var sym = function () { var d = window.MF_LIVE && window.MF_LIVE.data(); return d && d.coin && d.coin.symbol ? ' $' + d.coin.symbol : ''; };
+    row.appendChild(btn('Share on X', 'sm', function () { window.open('https://x.com/intent/post?text=' + encodeURIComponent(text + sym()) + '&url=' + encodeURIComponent(url()), '_blank', 'noopener'); }));
+    var cp = btn('Copy link', 'ghost sm', function () { try { navigator.clipboard.writeText(url()).then(function () { cp.textContent = 'Copied'; }); } catch (e) { cp.textContent = url(); } });
+    row.appendChild(cp);
+    box.appendChild(row);
   }
 
   /* ---------- window manager ---------- */
@@ -255,6 +273,7 @@
         })(t0);
         result.appendChild(el('p', null, 'Cracked in ' + secs.toFixed(1) + ' s with ' + P.guesses + ' guess' + (P.guesses === 1 ? '' : 'es') + ' on ' + L.label + '. Score ' + fmt(points) + '.'));
         scoreForm(result, 'crack', points);
+        shareRow(result, 'crack', points, 'Cracked a ' + L.label + ' wallet in ' + secs.toFixed(1) + ' s. Score ' + fmt(points) + ' on MF/OS');
         result.appendChild(btn('Next target', 'ghost', build));
       }
       build();
@@ -367,6 +386,7 @@
           store.set('chain', chain);
           badge('miner'); if (header.zeros >= 6) badge('miner6'); if (chain.length >= 5) badge('chain');
           drawChain(); refreshHeader();
+          var sh = el('div'); chainBox.appendChild(sh); shareRow(sh, 'mine', header.zeros, 'Mined block #' + fmt(header.height) + ' with ' + header.zeros + ' leading zeros on MF/OS');
         });
       }
       diff.addEventListener('input', drawDiff);
@@ -486,6 +506,7 @@
         if (G.score > best) store.set('snipeBest', G.score);
         intro('Block sealed', ['Score ' + fmt(G.score) + ', ' + G.whales + ' whales sniped.' + (G.score > best ? ' New personal best.' : ' Your best is ' + fmt(best) + '.')], 'Play again');
         scoreForm(over, 'snipe', G.score);
+        if (G.score > 0) shareRow(over, 'snipe', G.score, 'Sniped ' + G.whales + ' whales out of the mempool. Score ' + fmt(G.score) + ' on MF/OS');
       }
       draw();
       intro('Mempool open', ['\u25C6 Whales score their size times your combo. Each one raises the combo, up to x8.', 'Small transactions score a little. Red \u2715 honeypots cost 1,500 and reset the combo.', 'A whale that reaches the block resets the combo too.'], 'Start');
@@ -696,18 +717,18 @@
      scores: the shared board and your badges
      ===================================================================== */
   APPS.scores = {
-    title: 'scores', sub: 'The top ten for crack a wallet and snipe the mempool, and the badges you have on this device.',
+    title: 'scores', sub: 'The top ten for each game, and the badges you have on this device.',
     run: function (body) {
       var boards = el('div', 'sc'), mk = function (game, title) { var b = el('div', 'board'); b.appendChild(el('h3', null, title)); var ol = el('ol'); ol.appendChild(el('li', 'd', 'Loading…')); b.appendChild(ol); boards.appendChild(b); return ol; };
-      var crackOl = mk('crack', 'crack a wallet'), snipeOl = mk('snipe', 'snipe the mempool');
+      var handsOl = mk('hands', 'diamond hands'), crackOl = mk('crack', 'crack a wallet'), snipeOl = mk('snipe', 'snipe the mempool');
       body.appendChild(boards);
       fetch('/api/scores').then(function (r) { return r.json(); }).then(function (j) {
-        [[crackOl, j.crack], [snipeOl, j.snipe]].forEach(function (x) {
+        [[handsOl, j.hands, true], [crackOl, j.crack], [snipeOl, j.snipe]].forEach(function (x) {
           var ol = x[0], list = x[1] || []; ol.textContent = '';
           if (!list.length) { ol.appendChild(el('li', 'd', 'No scores yet. Be the first.')); return; }
-          list.forEach(function (s) { var li = el('li'); li.appendChild(el('span', null, s.name)); li.appendChild(el('b', null, fmt(s.score))); ol.appendChild(li); });
+          list.forEach(function (s) { var li = el('li'); li.appendChild(el('span', null, s.name)); li.appendChild(el('b', null, x[2] ? (s.score / 100).toFixed(2) + 'x' : fmt(s.score))); ol.appendChild(li); });
         });
-      }, function () { crackOl.textContent = snipeOl.textContent = ''; crackOl.appendChild(el('li', 'd', 'The board did not load.')); });
+      }, function () { handsOl.textContent = crackOl.textContent = snipeOl.textContent = ''; handsOl.appendChild(el('li', 'd', 'The board did not load.')); });
       var got = store.get('badges', {}), grid = el('div', 'badges');
       body.appendChild(el('h3', null, 'Badges, ' + Object.keys(got).length + ' of ' + BADGES.length));
       BADGES.forEach(function (b) { var c = el('div', 'bdg' + (got[b[0]] ? ' got' : '')); c.appendChild(el('b', null, b[1])); c.appendChild(el('span', null, b[2])); grid.appendChild(c); });
@@ -715,5 +736,9 @@
     }
   };
 
-  window.MF_APPS = { open: open, close: close, isOpen: function () { return !!current; }, badge: badge, names: Object.keys(APPS) };
+  window.MF_APPS = {
+    open: open, close: close, isOpen: function () { return !!current; }, current: function () { return current; }, badge: badge,
+    has: function (n) { return Object.prototype.hasOwnProperty.call(APPS, n); }, register: function (n, a) { APPS[n] = a; },
+    kit: { el: el, btn: btn, rnd: rnd, pick: pick, fmt: fmt, store: store, hiDpi: hiDpi, scoreForm: scoreForm, shareRow: shareRow, toast: toast, calm: calm, B58: B58 }
+  };
 })();

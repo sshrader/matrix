@@ -6,6 +6,8 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const chain = require('./chain');
+const live = require('./live');
+const card = require('./card');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
@@ -140,6 +142,96 @@ function loadBook(c) {
 function saveBook(c, d) { const f = bookFile(c); fs.writeFileSync(f + '.tmp', JSON.stringify(d)); fs.renameSync(f + '.tmp', f); }
 const nextId = (d) => String(Object.keys(d.launched).reduce((m, k) => Math.max(m, Number(k) || 0), 0) + 1);
 const newest = (d) => Object.values(d.launched).sort((x, y) => y.at - x.at)[0] || null;
+
+// ---- live coin feed ----
+async function rpc(method, params, tries = 3) {
+  const url = rpcUrl(cfg());
+  let last;
+  for (let i = 0; i < tries; i++) {
+    try {
+      const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }), signal: AbortSignal.timeout(12000) });
+      if (r.status === 429 || r.status >= 500) { last = new Error('RPC ' + r.status); await new Promise((ok) => setTimeout(ok, 500 * (i + 1))); continue; }
+      const j = await r.json();
+      if (j.error) throw new Error(j.error.message || 'RPC error');
+      return j.result;
+    } catch (e) { last = e; await new Promise((ok) => setTimeout(ok, 500 * (i + 1))); }
+  }
+  throw last || new Error('RPC failed');
+}
+async function fetchJson(u) {
+  const r = await fetch(u, { headers: { Accept: 'application/json' }, signal: AbortSignal.timeout(7000) });
+  if (!r.ok) throw new Error(u.split('/')[2] + ' ' + r.status);
+  return r.json();
+}
+// SOL in US dollars, from the first free source that answers. Cached for a minute.
+let SOL_USD = { at: 0, v: null };
+async function solUsd() {
+  if (SOL_USD.v && Date.now() - SOL_USD.at < 60000) return SOL_USD.v;
+  const tries = [
+    async () => +(await fetchJson('https://api.coinbase.com/v2/prices/SOL-USD/spot')).data.amount,
+    async () => +(await fetchJson('https://api.coingecko.com/api/v3/simple/price?ids=solana&vs_currencies=usd')).solana.usd,
+    async () => +(await fetchJson('https://api.binance.us/api/v3/ticker/price?symbol=SOLUSDT')).price,
+  ];
+  for (const t of tries) { try { const v = await t(); if (v > 0) { SOL_USD = { at: Date.now(), v }; return v; } } catch (e) { /* next source */ } }
+  SOL_USD.at = Date.now() - 45000;
+  return SOL_USD.v;
+}
+const feed = live.makeFeed({ rpc, cluster: () => cfg().cluster, rpcUrl: () => rpcUrl(cfg()), solUsd, fetchJson });
+// The coin the terminal shows: TOKEN_CA, else the newest coin launched from /admin.
+function currentCoin() {
+  const c = cfg(), top = newest(loadBook(c));
+  if (c.tokenCa) { const rec = top && top.mint === c.tokenCa ? top : null; return { mint: c.tokenCa, symbol: c.tokenSymbol || (rec ? rec.symbol : ''), name: rec ? rec.name : '', dev: rec ? rec.wallet : '', venue: rec ? venueOf(rec) : null }; }
+  return top ? { mint: top.mint, symbol: top.symbol, name: top.name, dev: top.wallet, venue: venueOf(top) } : null;
+}
+async function liveApi(req, res) {
+  if (limited('live:' + clientIp(req), 1500)) return send(res, 429, { error: 'Too many requests.' });
+  try { send(res, 200, await feed.get(currentCoin())); } catch (e) { console.error(e); send(res, 200, { ok: false, coin: null }); }
+}
+
+// ---- share pages and link-preview images ----
+const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+const SHARE = {
+  hands: { min: 100, max: 100000, big: (v) => (v / 100).toFixed(2) + 'x', line: (n) => n + ' held diamond hands' },
+  crack: { min: 1, max: 20000, big: (v) => v.toLocaleString('en-US'), line: (n) => n + ' cracked a wallet' },
+  snipe: { min: 1, max: 2000000, big: (v) => v.toLocaleString('en-US'), line: (n) => n + ' sniped the mempool' },
+  mine: { min: 3, max: 8, big: (v) => '0'.repeat(v) + '\u2026', line: (n) => n + ' mined a block' },
+};
+function shareOf(game, v, name) {
+  const g = SHARE[game], n = Number(v);
+  if (!g || !Number.isInteger(n) || n < g.min || n > g.max) return null;
+  const who = /^[A-Za-z0-9_-]{2,12}$/.test(name || '') ? name : 'anon';
+  return { game, v: n, who, big: g.big(n), line: g.line(who) };
+}
+const imgCache = new Map();
+function cachedPng(key, make) {
+  let b = imgCache.get(key);
+  if (!b) { b = make(); imgCache.set(key, b); if (imgCache.size > 200) imgCache.delete(imgCache.keys().next().value); }
+  return b;
+}
+function sendPng(res, buf) { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' }); res.end(buf); }
+const hostOf = (req) => baseUrl(req).replace(/^https?:\/\//, '');
+function siteImage(req, res) {
+  const coin = currentCoin(), host = hostOf(req);
+  sendPng(res, cachedPng('site|' + host + '|' + (coin ? coin.mint + coin.symbol : ''), () => card.siteCard({ host, symbol: coin && coin.symbol, mint: coin && coin.mint })));
+}
+function shareImage(req, res, m) {
+  const s = shareOf(m[1], m[2], m[3]); if (!s) return send(res, 404, 'Not found');
+  const coin = currentCoin(), host = hostOf(req);
+  sendPng(res, cachedPng([s.game, s.v, s.who, host, coin ? coin.symbol : ''].join('|'), () => card.scoreCard({ host, symbol: coin && coin.symbol, big: s.big, line: s.line })));
+}
+// A page crawlers read for the preview; people are sent on to the terminal.
+function sharePage(req, res, m) {
+  const s = shareOf(m[1], m[2], m[3]); if (!s) { res.writeHead(302, { Location: '/' }); return res.end(); }
+  const base = baseUrl(req), img = base + '/og/' + s.game + '/' + s.v + '/' + s.who + '.png', title = s.line + ': ' + s.big;
+  const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc(title) + '</title>'
+    + '<meta property="og:type" content="website"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="Break into the mainframe and beat it.">'
+    + '<meta property="og:image" content="' + esc(img) + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+    + '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + esc(title) + '"><meta name="twitter:image" content="' + esc(img) + '">'
+    + '<meta http-equiv="refresh" content="0;url=/"><link rel="canonical" href="' + esc(base) + '/"></head><body style="background:#010d05;color:#7dffa6;font-family:monospace">'
+    + '<a href="/" style="color:#7dffa6">Open the terminal</a></body></html>';
+  res.writeHead(200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=600' }, PAGE_HEADERS));
+  res.end(html);
+}
 
 // Public: what the front end needs. The coin it shows is TOKEN_CA, else the newest coin launched from /admin.
 function publicState(res) {
@@ -384,7 +476,7 @@ async function rpcProxy(req, res, cluster) {
 
 // ---- public leaderboard for the dock games. Scores come from the browser, so this is for fun, not proof. ----
 const SCORE_FILE = path.join(DATA_DIR, 'scores.json');
-const GAMES = { crack: 20000, snipe: 2000000 }; // highest believable score for each
+const GAMES = { crack: 20000, snipe: 2000000, hands: 100000 }; // highest believable score for each
 const BAD_NAME = /nigg|fag|hitler|nazi|rape|kike|chink|cunt/i;
 function loadScores() { try { return JSON.parse(fs.readFileSync(SCORE_FILE, 'utf8')); } catch (e) { return {}; } }
 function scoresApi(req, res) {
@@ -416,6 +508,7 @@ const STATIC = {
   '/matrix.js': ['matrix.js', 'application/javascript; charset=utf-8'],
   '/admin.js': ['admin.js', 'application/javascript; charset=utf-8'],
   '/programs.js': ['programs.js', 'application/javascript; charset=utf-8'],
+  '/degen.js': ['degen.js', 'application/javascript; charset=utf-8'],
   '/miner-worker.js': ['miner-worker.js', 'application/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/fonts/vt323.woff2': ['fonts/vt323.woff2', 'font/woff2'],
@@ -449,6 +542,10 @@ const server = http.createServer(async (req, res) => {
     { const m = /^\/api\/rpc\/(mainnet|devnet)$/.exec(p); if (m && req.method === 'POST') return await rpcProxy(req, res, m[1]); }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     if (p === '/api/state') return publicState(res);
+    if (p === '/api/live') return await liveApi(req, res);
+    if (p === '/og.png') return siteImage(req, res);
+    { const sm = /^\/og\/([a-z]+)\/(\d{1,7})\/([A-Za-z0-9_-]{1,12})\.png$/.exec(p); if (sm) return shareImage(req, res, sm); }
+    { const sm = /^\/s\/([a-z]+)\/(\d{1,7})\/([A-Za-z0-9_-]{1,12})$/.exec(p); if (sm) return sharePage(req, res, sm); }
     if (p === '/api/health') return send(res, 200, { ok: true });
     if (p === '/launch.js') {
       if (!fs.existsSync(LAUNCH_JS)) return send(res, 404, 'Not built yet. Run npm run build.');
@@ -458,7 +555,14 @@ const server = http.createServer(async (req, res) => {
     if (m) return serveFile(res, path.join(META_DIR, m[1] + '.json'), 'application/json; charset=utf-8', { 'Access-Control-Allow-Origin': '*' });
     m = /^\/images\/([a-f0-9]{16})\.png$/.exec(p);
     if (m) return serveFile(res, path.join(IMG_DIR, m[1] + '.png'), 'image/png', { 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=86400' });
-    const s = STATIC[p === '/index.html' ? '/' : p];
+    if (p === '/' || p === '/index.html') {
+      let html; try { html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'); } catch (e) { return send(res, 404, 'Not found'); }
+      const coin = currentCoin();
+      html = html.split('%ORIGIN%').join(esc(baseUrl(req))).split('%TITLE%').join(esc(coin && coin.symbol ? 'MF/OS tty3 · $' + coin.symbol : 'MF/OS tty3'));
+      res.writeHead(200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' }, PAGE_HEADERS));
+      return res.end(html);
+    }
+    const s = STATIC[p];
     if (s) return serveFile(res, path.join(PUBLIC, s[0]), s[1], s[1].startsWith('text/html') ? Object.assign({}, PAGE_HEADERS, p === '/admin' ? { 'X-Robots-Tag': 'noindex', 'Cache-Control': 'no-store' } : {}) : null);
     return send(res, 404, 'Not found');
   } catch (e) {

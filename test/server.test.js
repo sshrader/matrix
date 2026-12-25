@@ -135,7 +135,21 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   const board = await (await fetch(base + '/api/scores')).json();
   check('the board lists names in order', board.snipe.map((e) => e.name).join() === 'trinity,neo' && Array.isArray(board.crack));
 
-  for (const p of ['/', '/admin', '/programs.js', '/miner-worker.js', '/matrix.js', '/matrix.css', '/admin.js', '/favicon.svg', '/fonts/vt323.woff2', '/api/health']) check('serves ' + p, (await fetch(base + p)).status === 200);
+  // Share pages and preview images.
+  check('a hands score posts', (await sc({ game: 'hands', name: 'neo', score: 1240 })).json.rank === 1);
+  const sp = await fetch(base + '/s/hands/1240/neo', { redirect: 'manual' }), sph = await sp.text();
+  check('the share page carries the preview image', sp.status === 200 && sph.includes('/og/hands/1240/neo.png') && sph.includes('12.40x') && sph.includes('summary_large_image'));
+  const img = await fetch(base + '/og/hands/1240/neo.png');
+  check('the share image is a PNG', img.status === 200 && img.headers.get('content-type') === 'image/png' && Buffer.from(await img.arrayBuffer()).subarray(1, 4).toString() === 'PNG');
+  check('an out-of-range share is refused', (await fetch(base + '/og/hands/999999/neo.png')).status === 404 && (await fetch(base + '/s/chess/5/neo', { redirect: 'manual' })).status === 302);
+  check('a bad name in a share becomes anon', (await (await fetch(base + '/s/crack/500/a')).text()).includes('anon cracked a wallet'));
+  check('the site preview image is a PNG', (await fetch(base + '/og.png')).headers.get('content-type') === 'image/png');
+  const home = await (await fetch(base + '/')).text();
+  check('the home page has absolute preview tags', home.includes('content="' + base + '/og.png"') && !home.includes('%ORIGIN%'));
+  const lv = await (await fetch(base + '/api/live')).json();
+  check('the live feed answers', lv.ok === true || lv.coin === null);
+
+  for (const p of ['/', '/admin', '/programs.js', '/miner-worker.js', '/degen.js', '/matrix.js', '/matrix.css', '/admin.js', '/favicon.svg', '/fonts/vt323.woff2', '/api/health']) check('serves ' + p, (await fetch(base + p)).status === 200);
   check('an unknown path is 404', (await fetch(base + '/server.js')).status === 404);
 
   server.close(); rpc.close();

@@ -34,7 +34,7 @@ body { color: var(--ph); font: 400 var(--s)/1.5 var(--body); -webkit-font-smooth
 @keyframes flick { 50% { filter: brightness(1.7) contrast(1.2); transform: translateX(1px); } }
 
 .bar { display: flex; gap: 24px; align-items: baseline; padding: 10px 20px; border-bottom: 1px solid var(--ph-faint); font: 22px/1 var(--disp); }
-.bar .host { flex: 1; }
+.bar .host { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dim { color: var(--ph-dim); }
 .bar .tag { font: 12px/1 var(--body); color: var(--ph-faint); text-shadow: none; }
 .link { display: inline-flex; align-items: center; gap: 8px; color: var(--ph-dim); }
@@ -272,3 +272,65 @@ button.warn { background: transparent; color: var(--amber); border-color: var(--
 details { margin-top: 16px; }
 summary { cursor: pointer; color: var(--ph); }
 @media (max-width: 640px) { .grid2, .venues { grid-template-columns: 1fr; } .bar span:nth-child(2) { display: none; } }
+
+/* ---------- live coin ---------- */
+.tick { font: 21px/1 var(--disp); background: transparent; color: var(--ph-hot); border: 1px solid var(--ph-faint); box-shadow: none; padding: 3px 10px; text-shadow: var(--glow); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 46vw; }
+.tick:hover { background: rgba(125,255,166,.08); }
+.tick.up { border-color: var(--ph-dim); }
+.tick.down { color: var(--amber); text-shadow: 0 0 8px rgba(255,179,71,.45); }
+.lv-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 14px 30px; align-items: flex-end; }
+.lv-price { font: 56px/1 var(--disp) !important; color: var(--ph-hot); margin: 0 !important; text-shadow: 0 0 10px rgba(212,255,224,.7), 0 0 34px rgba(125,255,166,.35); }
+.lv-chg { font: 24px/1 var(--disp); color: var(--ph-dim); }
+.lv-chg.up { color: var(--ph-hot); } .lv-chg.down { color: var(--red); }
+.lv-stats { display: flex; flex-wrap: wrap; gap: 8px 28px; }
+.lv-stats div { display: flex; flex-direction: column; gap: 2px; }
+.lv-stats span { font-size: 12px; } .lv-stats b { font: 28px/1 var(--disp); color: var(--ph-hot); font-weight: 400; }
+.lv-acts code { font-size: 12px; }
+.abtn { font: 21px/1 var(--disp); color: var(--tube); background: var(--ph); border: 1px solid var(--ph); padding: 7px 14px; text-decoration: none; text-shadow: none; box-shadow: var(--glow); }
+.abtn.ghost { background: transparent; color: var(--ph); box-shadow: none; text-shadow: var(--glow); }
+.abtn:hover { background: var(--ph-hot); color: var(--tube); }
+.lv-bar { font: 30px/1 var(--disp) !important; color: var(--ph-hot); letter-spacing: -.02em; white-space: nowrap; overflow: hidden; max-width: none !important; }
+.lv-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; }
+.scanrow { opacity: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.scanrow.on { opacity: 1; }
+.scanrow .dots { color: var(--ph-faint); }
+.scanrow .v.ok { color: var(--ph-hot); } .scanrow .v.ok::after { content: '  [ok]'; color: var(--ph-dim); }
+.scanrow .v.warn { color: var(--amber); } .scanrow .v.warn::after { content: '  [!]'; }
+.scanrow .v.bad { color: var(--red); } .scanrow .v.bad::after { content: '  [!!]'; }
+.scanrow .v.na { color: var(--ph-dim); }
+.lv-tape { max-height: 340px; overflow-y: auto; }
+.trade { display: grid; grid-template-columns: 52px 96px 1fr 40px; gap: 10px; padding: 3px 4px; color: var(--ph); text-decoration: none; border-bottom: 1px solid rgba(21,74,42,.5); font-size: 13px; }
+.trade:hover { background: rgba(125,255,166,.06); }
+.trade .side { font-weight: 500; } .trade.buy .side { color: var(--ph-hot); } .trade.sell .side, .trade.sell .amt { color: var(--amber); }
+.trade .who { color: var(--ph-dim); } .trade .when { color: var(--ph-faint); text-align: right; }
+.trade.new { animation: flash 1.2s ease-out; }
+@keyframes flash { from { background: rgba(125,255,166,.35); } }
+
+/* ---------- diamond hands ---------- */
+.dh-hud { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 24px; margin-bottom: 8px; }
+.dh-mult { font: 64px/1 var(--disp); color: var(--ph-hot); text-shadow: 0 0 12px rgba(212,255,224,.8), 0 0 40px rgba(125,255,166,.4); min-width: 4ch; }
+.dh-mult.warn { color: var(--amber); text-shadow: 0 0 12px rgba(255,179,71,.6); } .dh-mult.bad { color: var(--red); text-shadow: 0 0 12px rgba(255,90,71,.6); }
+.dh-status { font: 24px/1 var(--disp); color: var(--ph); } .dh-status.bad { color: var(--red); } .dh-status.ok { color: var(--ph-hot); }
+.dh-main { display: grid; grid-template-columns: minmax(0, 1fr) 260px; gap: 14px; }
+.dh-stage { border: 1px solid var(--ph-faint); position: relative; } .dh-stage canvas { display: block; width: 100%; }
+.dh-chat { border: 1px solid var(--ph-faint); padding: 8px 10px; height: 100%; max-height: 420px; overflow-y: auto; font-size: 12px; display: flex; flex-direction: column; }
+.dh-chat p { margin: 0 0 3px !important; } .dh-chat p:first-child { margin-top: auto !important; }
+.dh-chat .w { color: var(--ph-dim); } .dh-chat .scare { color: var(--amber); } .dh-chat .rug { color: var(--red); } .dh-chat .pump { color: var(--ph-hot); }
+button.dh-hold { display: block; width: 100%; max-width: 560px; margin: 14px 0 10px; font-size: 44px; padding: 20px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none; }
+button.dh-hold.down { background: var(--ph-hot); box-shadow: 0 0 30px rgba(125,255,166,.7); }
+.dh-hist { display: flex; flex-wrap: wrap; gap: 6px; font: 19px/1 var(--disp); }
+.dh-hist span { border: 1px solid var(--ph-faint); padding: 3px 8px; } .dh-hist .won { color: var(--ph-hot); border-color: var(--ph-dim); } .dh-hist .rug { color: var(--red); border-color: rgba(255,90,71,.4); }
+.dh-res { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 16px; background: rgba(1,13,5,.88); overflow-y: auto; }
+.dh-res p { max-width: 56ch; }
+.share { margin-top: 4px !important; }
+@media (max-width: 860px) {
+  .lv-cols, .dh-main { grid-template-columns: 1fr; }
+  .dh-chat { max-height: 130px; }
+  .lv-price { font-size: 40px !important; } .dh-mult { font-size: 48px; }
+  .lv-bar { font-size: 22px !important; }
+  .scanrow { white-space: normal; } .scanrow .dots { display: none; } .scanrow .k::after { content: ': '; color: var(--ph-dim); }
+  .trade { grid-template-columns: 44px 84px 1fr 34px; gap: 6px; font-size: 12px; }
+  .tick { font-size: 17px; max-width: 42vw; }
+  .bar .host .dim { display: none; }
+  .bar .link { display: none; }
+}
