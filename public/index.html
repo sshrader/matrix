@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>MF/OS tty3</title>
+<meta name="description" content="A parody terminal. Nothing on this page is real.">
+<meta name="theme-color" content="#010d05">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/fonts/vt323.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/plex-mono-400.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/matrix.css">
+</head>
+<body>
+<div class="crt" id="crt">
+  <header class="bar">
+    <span class="host">mf-7.ledger.core <span class="dim">tty3</span></span>
+    <span class="clock" id="clock">00:00:00</span>
+    <span class="link" id="link"><i></i><span id="linktxt">offline</span></span>
+  </header>
+
+  <main class="deck">
+    <section class="term" aria-label="Terminal">
+      <div class="log" id="log" role="log" aria-live="off"></div>
+      <form class="prompt" id="prompt" autocomplete="off">
+        <label for="cmd">root@mf-7:~#</label>
+        <input id="cmd" type="text" spellcheck="false" autocapitalize="off" aria-label="Type a command. Try help.">
+      </form>
+    </section>
+
+    <aside class="rack" aria-label="Instruments">
+      <section class="inst curve">
+        <h2>E: y² = x³ + 7 over F<sub>97</sub></h2>
+        <canvas id="curve" width="420" height="420"></canvas>
+        <p class="read"><span id="kval">k = 0</span><span id="pt">P = O</span></p>
+      </section>
+      <section class="inst qreg">
+        <h2>Logical qubit register</h2>
+        <canvas id="qubits" width="420" height="120"></canvas>
+        <p class="read"><span id="qalloc">0 / 1440 allocated</span><span id="coh">fidelity –</span></p>
+      </section>
+      <section class="inst keyx">
+        <h2>Private key recovery</h2>
+        <div class="key" id="key" aria-label="Private key"></div>
+        <p class="read"><span id="kbits">0 / 256 bits</span><span id="target">target –</span></p>
+      </section>
+    </aside>
+  </main>
+
+  <div class="grant" id="grant" hidden>
+    <div class="grant-in">
+      <p class="big" id="grantbig">Access granted</p>
+      <p class="sub" id="grantsub"></p>
+      <div class="ca" id="ca" hidden>
+        <span class="sym" id="sym"></span>
+        <code id="catext"></code>
+        <div class="acts"><button type="button" id="copy">Copy CA</button><a id="trade" target="_blank" rel="noopener" hidden>Open chart</a><button type="button" id="again" class="ghost">Run it again</button></div>
+      </div>
+      <button type="button" id="close" class="ghost" hidden>Back to terminal</button>
+    </div>
+  </div>
+
+  <p class="parody">Parody. Nothing here is real: no key was broken, no wallet was touched, and every address on screen is random.</p>
+</div>
+<script src="/matrix.js"></script>
+</body>
+</html>

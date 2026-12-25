@@ -1,0 +1,134 @@
+'use strict';
+// Server tests against a fake chain. No packages needed.
+const http = require('http');
+const fs = require('fs');
+const os = require('os');
+const path = require('path');
+const crypto = require('crypto');
+
+let failed = 0;
+function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label + (ok ? '' : ' ' + (extra || ''))); if (!ok) failed++; }
+
+(async () => {
+  process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'matrix-'));
+  process.env.LAUNCH_RETRY_MS = '5';
+  const ADMIN = 'a'.repeat(32);
+  const chain = require('../chain.js');
+  const wallet = () => {
+    const { publicKey, privateKey } = crypto.generateKeyPairSync('ed25519');
+    return { address: chain.b58encode(publicKey.export({ format: 'der', type: 'spki' }).subarray(-32)), sign: (m) => crypto.sign(null, Buffer.from(m), privateKey).toString('base64') };
+  };
+  const txs = {};
+  const rpc = http.createServer((req, res) => {
+    let b = ''; req.on('data', (c) => (b += c));
+    req.on('end', () => { const j = JSON.parse(b); res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ jsonrpc: '2.0', id: 1, result: j.method === 'getTransaction' ? txs[j.params[0]] || null : 42 })); });
+  });
+  await new Promise((ok) => rpc.listen(0, '127.0.0.1', ok));
+  process.env.DEVNET_RPC_URL = 'http://127.0.0.1:' + rpc.address().port;
+
+  const server = require('../server.js');
+  await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+  const base = 'http://127.0.0.1:' + server.address().port;
+  const post = async (p, body, opts = {}) => {
+    const h = { 'Content-Type': 'application/json' };
+    if (opts.admin !== false) h['X-Admin-Token'] = opts.admin || ADMIN;
+    if (opts.session) h['X-Launch-Session'] = opts.session;
+    const r = await fetch(base + p, { method: 'POST', headers: h, body: JSON.stringify(body) });
+    return { status: r.status, json: await r.json().catch(() => ({})) };
+  };
+  const pub = async () => (await fetch(base + '/api/state')).json();
+
+  // Off until ADMIN_TOKEN is set.
+  check('the launcher is off without ADMIN_TOKEN', (await post('/api/admin/state', {})).status === 503);
+  process.env.ADMIN_TOKEN = ADMIN;
+  check('a wrong token is refused', (await post('/api/admin/state', {}, { admin: 'b'.repeat(32) })).status === 401);
+  check('no token is refused', (await post('/api/admin/challenge', { wallet: wallet().address }, { admin: false })).status === 401);
+  const st = (await post('/api/admin/state', {})).json;
+  check('the right token opens admin state on devnet', st.cluster === 'devnet' && st.program === chain.PROGRAMS.devnet && Array.isArray(st.rows));
+  check('admin state does not leak the RPC address', !JSON.stringify(st).includes(String(rpc.address().port)));
+
+  // The RPC proxy is admin only.
+  check('the RPC proxy refuses the public', (await post('/api/rpc/devnet', { method: 'getBalance', params: [] }, { admin: false })).status === 401);
+  const via = await post('/api/rpc/devnet', { jsonrpc: '2.0', id: 7, method: 'getBalance', params: ['x'] });
+  check('the RPC proxy forwards for the admin', via.status === 200 && via.json.result === 42, JSON.stringify(via.json));
+  check('an unlisted RPC method is refused', (await post('/api/rpc/devnet', { method: 'getProgramAccounts' })).status === 400);
+
+  const empty = await pub();
+  check('public state has no coin yet', empty.coin === null && empty.cluster === 'devnet');
+
+  // The launch flow.
+  const me = wallet();
+  const ch = (await post('/api/admin/challenge', { wallet: me.address })).json;
+  const forged = await post('/api/admin/reserve', { wallet: me.address, nonce: ch.nonce, signature: wallet().sign(ch.message) });
+  check('a signature from another wallet is refused', forged.status === 401);
+  const ch2 = (await post('/api/admin/challenge', { wallet: me.address })).json;
+  const rs = await post('/api/admin/reserve', { wallet: me.address, nonce: ch2.nonce, signature: me.sign(ch2.message) });
+  check('the signed wallet gets a session', rs.status === 200 && !!rs.json.token);
+  const session = rs.json.token;
+  check('a session alone, without the admin token, is refused', (await post('/api/admin/metadata', {}, { admin: false, session })).status === 401);
+
+  const png = Buffer.alloc(200); Buffer.from('89504e470d0a1a0a', 'hex').copy(png); png.writeUInt32BE(128, 16); png.writeUInt32BE(128, 20);
+  const logo = 'data:image/png;base64,' + png.toString('base64');
+  const a = await post('/api/admin/metadata', { logo, name: 'Quantum Breach', symbol: 'BREACH' }, { session });
+  check('the coin details are saved', a.status === 201 && !!a.json.id, JSON.stringify(a.json));
+  check('a second coin in the same session is refused', (await post('/api/admin/metadata', { logo, name: 'Other', symbol: 'OTH' }, { session })).status === 409);
+  const meta = await (await fetch(base + '/metadata/' + a.json.id + '.json')).json();
+  check('metadata is served publicly', meta.symbol === 'BREACH');
+
+  const fakeTx = (mint, uri, opts = {}) => {
+    const program = chain.PROGRAMS.devnet;
+    const keys = [opts.payer || me.address, mint, program, chain.poolFor(mint, program), opts.platform || st.platformId];
+    return { meta: { err: opts.err || null }, transaction: { message: { header: { numRequiredSignatures: 2 }, accountKeys: keys, instructions: [{ programIdIndex: 2, data: chain.b58encode(Buffer.concat([Buffer.from([1, 2, 3]), Buffer.from(uri)])) }] } } };
+  };
+  const sigOf = () => chain.b58encode(crypto.randomBytes(64));
+  const launch = async (opts, uri) => { const mint = wallet().address, signature = sigOf(); txs[signature] = fakeTx(mint, uri || a.json.uri, opts); return { mint, res: await post('/api/admin/launched', { id: a.json.id, mint, signature }, { session }) }; };
+  check('another platform is refused', (await launch({ platform: wallet().address })).res.status === 422);
+  check('another wallet\'s transaction is refused', (await launch({ payer: wallet().address })).res.status === 422);
+  check('a failed transaction is refused', (await launch({ err: { x: 1 } })).res.status === 422);
+  check('different metadata is refused', (await launch({}, 'https://example.com/other.json')).res.status === 422);
+  const la = await launch();
+  check('a real launch is listed', la.res.status === 200, JSON.stringify(la.res.json));
+  check('the session ends after the launch', (await post('/api/admin/metadata', { logo, name: 'X', symbol: 'X' }, { session })).status === 401);
+
+  const after = await pub();
+  check('the terminal shows the newest coin', after.coin && after.coin.mint === la.mint && after.coin.symbol === 'BREACH' && after.venue === 'launchlab', JSON.stringify(after));
+  const ca = wallet().address;
+  process.env.TOKEN_CA = ca; process.env.TOKEN_SYMBOL = '$MTRX';
+  const pinned = await pub();
+  check('TOKEN_CA takes over', pinned.coin.mint === ca && pinned.coin.symbol === 'MTRX', JSON.stringify(pinned));
+  delete process.env.TOKEN_CA; delete process.env.TOKEN_SYMBOL;
+
+  // pump.fun: listed only with the platform's fee share in it.
+  const platform = wallet();
+  process.env.PLATFORM_WALLET = platform.address;
+  const ch3 = (await post('/api/admin/challenge', { wallet: me.address })).json;
+  const s2 = (await post('/api/admin/reserve', { wallet: me.address, nonce: ch3.nonce, signature: me.sign(ch3.message) })).json.token;
+  const p1 = await post('/api/admin/metadata', { logo, name: 'Pumped', symbol: 'PMP' }, { session: s2 });
+  const pumpTx = (mint, shares) => {
+    const keys = [me.address, mint, chain.PUMP, chain.curveFor(mint), chain.PUMP_FEES];
+    const ixs = [{ programIdIndex: 2, data: chain.b58encode(Buffer.concat([Buffer.from([214, 144, 76, 236, 95, 139, 49, 180]), Buffer.from(p1.json.uri)])) }];
+    if (shares) {
+      const parts = shares.map(([who, bps]) => { const x = Buffer.alloc(34); chain.b58decode(who).copy(x); x.writeUInt16LE(bps, 32); return x; });
+      ixs.push({ programIdIndex: 4, data: chain.b58encode(Buffer.concat([Buffer.from([111, 251, 49, 6, 78, 78, 106, 18]), Buffer.from([shares.length, 0, 0, 0]), ...parts])) });
+    }
+    return { meta: { err: null }, transaction: { message: { header: { numRequiredSignatures: 2 }, accountKeys: keys, instructions: ixs } } };
+  };
+  const pumpLaunch = async (shares) => { const mint = wallet().address, signature = sigOf(); txs[signature] = pumpTx(mint, shares); return { mint, res: await post('/api/admin/launched', { id: p1.json.id, mint, signature }, { session: s2 }) }; };
+  check('a pump.fun launch without the share is refused', (await pumpLaunch(null)).res.status === 422);
+  check('a share to another wallet is refused', (await pumpLaunch([[me.address, 9900], [wallet().address, 100]])).res.status === 422);
+  const pl = await pumpLaunch([[me.address, 9900], [platform.address, 100]]);
+  check('a pump.fun launch with the share is listed', pl.res.status === 200, JSON.stringify(pl.res.json));
+  const rows = (await post('/api/admin/state', {})).json.rows;
+  check('admin sees both coins, newest first', rows.length === 2 && rows[0].mint === pl.mint && rows[0].shareBps === 100);
+  check('the terminal now shows the pump.fun coin', (await pub()).venue === 'pump');
+  delete process.env.PLATFORM_WALLET;
+
+  check('a coin can be taken off the list', (await post('/api/admin/remove', { id: rows[0].id })).status === 200 && (await pub()).coin.mint === la.mint);
+
+  for (const p of ['/', '/admin', '/matrix.js', '/matrix.css', '/admin.js', '/favicon.svg', '/fonts/vt323.woff2', '/api/health']) check('serves ' + p, (await fetch(base + p)).status === 200);
+  check('an unknown path is 404', (await fetch(base + '/server.js')).status === 404);
+
+  server.close(); rpc.close();
+  console.log(failed ? failed + ' FAILED' : 'All tests passed');
+  process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
