@@ -14,7 +14,7 @@ Behind `/admin`, locked with `ADMIN_TOKEN`, is the TrumpPad launcher: launch a c
 
 ## Railway
 
-1. New project from this repo. `railway.json` sets the build (`npm ci && npm run build`), start and health check.
+1. New project from this repo. `railway.json` sets the build (`npm run build`; Railway installs packages itself), start and health check.
 2. Add a **volume** mounted at `/data`. Launch records, coin images and metadata live there; without it they are lost on each deploy.
 3. Set the variables below, at least `ADMIN_TOKEN` (a long random string) and `PUBLIC_URL`.
 4. Test on devnet first. Switch to mainnet with `CLUSTER=mainnet` and a private `RPC_URL`.
