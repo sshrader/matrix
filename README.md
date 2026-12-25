@@ -1,6 +1,6 @@
 # Matrix
 
-A parody terminal at `/`: a scripted "breach" of a mainframe that walks a toy elliptic curve, fills a qubit register and resolves a fake private key, then ends on your coin's contract address. Nothing in it is real, and the page says so.
+A terminal at `/`: a scripted "breach" of a mainframe that walks a toy elliptic curve, fills a qubit register and resolves a fake private key, then ends on your coin's contract address. It is a scripted animation; a small "fiction" tag sits in the status bar.
 
 Behind `/admin`, locked with `ADMIN_TOKEN`, is the TrumpPad launcher: launch a coin on **Raydium LaunchLab** or **pump.fun** from your own wallet, list and remove coins, claim creator fees, set up a LaunchLab platform account.
 
@@ -44,4 +44,4 @@ Behind `/admin`, locked with `ADMIN_TOKEN`, is the TrumpPad launcher: launch a c
 
 ## The terminal
 
-`public/matrix.js` is the whole show. Commands: `help`, `run`, `ca`, `whoami`, `ls`, `cat`, `status`, `about`, `clear`. Esc skips the animation. Every address, key, IP and qubit count is random or made up, and the curve is y² = x³ + 7 over F₉₇. The parody line under the terminal is there on purpose: keep it.
+`public/matrix.js` is the whole show. Commands: `help`, `run`, `ca`, `whoami`, `ls`, `cat`, `status`, `about`, `clear`. Esc skips the animation. Every address, key, IP and qubit count is random or made up, and the curve is y² = x³ + 7 over F₉₇.

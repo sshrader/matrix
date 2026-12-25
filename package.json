@@ -2,7 +2,7 @@
   "name": "matrix",
   "version": "0.1.0",
   "private": true,
-  "description": "Matrix: a parody terminal front end, with a coin launcher (Raydium LaunchLab or pump.fun) behind /admin.",
+  "description": "Matrix: a terminal front end, with a coin launcher (Raydium LaunchLab or pump.fun) behind /admin.",
   "scripts": {
     "build": "node build.mjs",
     "start": "node server.js",

@@ -1,5 +1,5 @@
 'use strict';
-// Matrix: a parody terminal front end at /, and a coin launcher (Raydium LaunchLab or pump.fun) behind /admin.
+// Matrix: a terminal front end at /, and a coin launcher (Raydium LaunchLab or pump.fun) behind /admin.
 // Every launch call, and the private RPC proxy, need ADMIN_TOKEN. The admin signs everything in their own wallet.
 const http = require('http');
 const fs = require('fs');

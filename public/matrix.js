@@ -1,4 +1,4 @@
-// The parody "breach". Everything here is scripted theatre: random addresses, random keys, a toy curve over F_97.
+// The scripted "breach". Everything here is made up: random addresses, random keys, a toy curve over F_97.
 // No network call is made except /api/state, which says which coin to show at the end.
 (function () {
   'use strict';
@@ -227,7 +227,7 @@
   function grant() {
     $('grant').hidden = false;
     $('grantbig').textContent = 'Access granted';
-    $('grantsub').textContent = 'Or it would be, if any of this were real. Nothing was broken and nothing was touched. The only real thing on this screen is the coin.';
+    $('grantsub').textContent = 'Root shell open on mf-7. Payload staged.';
     showCoin();
     $('close').hidden = false;
     var b = coin ? $('copy') : $('close'); setTimeout(function () { b.focus(); }, 50);
@@ -269,25 +269,24 @@
     ca: function () {
       if (!coin) { out('no payload staged yet.', 'w'); return; }
       out((coin.symbol ? '$' + coin.symbol + '  ' : '') + coin.mint, 'h');
-      out('this one is real. it is a meme coin: no promise, no value but what people give it.', 'd');
     },
-    whoami: function () { out('root (borrowed). also: someone watching a scripted animation.'); },
-    ls: function () { out('drwx------  ledger/\n-rw-------  keys.enc\n-rw-r--r--  README.parody\n-rwxr-xr-x  shor_kit', 'd'); },
+    whoami: function () { out('root'); },
+    ls: function () { out('drwx------  ledger/\n-rw-------  keys.enc\n-rw-r--r--  README\n-rwxr-xr-x  shor_kit', 'd'); },
     cat: function (a) {
       if (/readme/i.test(a)) COMMANDS.about();
-      else if (/keys/i.test(a)) out('keys.enc: ' + hex(48) + '…  (random bytes. there are no keys here.)', 'd');
+      else if (/keys/i.test(a)) out('keys.enc: ' + hex(48) + '…', 'd');
       else out('cat: ' + (a || '') + ': no such file', 'r');
     },
     status: function () {
       out('link: ' + $('linktxt').textContent + '   qubits: ' + Math.round(allocated) + '/1440   key bits: ' + locked * 4 + '/256', 'd');
     },
     about: function () {
-      out('README.parody', 'h');
-      out('This is theatre. In December 2026 US agencies said AI-found results affect "some cryptography currently in use" without naming it, and no public machine has broken a 256-bit curve key. This page riffs on that. Every address, key, IP and qubit count above is made up, and the curve on the right is a toy with 97 elements.', 'd');
+      out('README', 'h');
+      out('MF/OS is a fictional system and this is a scripted animation.', 'd');
     },
-    sudo: function () { out('you are already root. that is the joke.', 'w'); },
+    sudo: function () { out('already root.', 'd'); },
     clear: function () { log.textContent = ''; },
-    exit: function () { out('there is no exit. there is only the curve.', 'd'); },
+    exit: function () { out('connection held open.', 'd'); },
   };
   $('prompt').addEventListener('submit', function (e) {
     e.preventDefault();

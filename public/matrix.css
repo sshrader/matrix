@@ -23,7 +23,7 @@ html, body { margin: 0; height: 100%; background: var(--tube); }
 body { color: var(--ph); font: 400 var(--s)/1.5 var(--body); -webkit-font-smoothing: antialiased; overflow: hidden; }
 ::selection { background: var(--ph); color: var(--tube); }
 
-.crt { position: relative; height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; text-shadow: var(--glow);
+.crt { position: relative; height: 100dvh; display: grid; grid-template-rows: auto 1fr; text-shadow: var(--glow);
   background: radial-gradient(120% 90% at 50% 45%, var(--tube-2) 0%, var(--tube) 70%); }
 /* scanlines and the tube's dark edge, drawn over everything and never in the way of clicks */
 .crt::before { content: ''; position: absolute; inset: 0; pointer-events: none; z-index: 5;
@@ -36,6 +36,7 @@ body { color: var(--ph); font: 400 var(--s)/1.5 var(--body); -webkit-font-smooth
 .bar { display: flex; gap: 24px; align-items: baseline; padding: 10px 20px; border-bottom: 1px solid var(--ph-faint); font: 22px/1 var(--disp); }
 .bar .host { flex: 1; }
 .dim { color: var(--ph-dim); }
+.bar .tag { font: 12px/1 var(--body); color: var(--ph-faint); text-shadow: none; }
 .link { display: inline-flex; align-items: center; gap: 8px; color: var(--ph-dim); }
 .link i { width: 8px; height: 8px; background: var(--ph-dim); display: inline-block; }
 .link.up { color: var(--ph); }
@@ -92,7 +93,7 @@ button.ghost:hover { background: rgba(125,255,166,.1); }
 #close { margin-top: 22px; }
 :focus-visible { outline: 2px solid var(--ph-hot); outline-offset: 3px; }
 
-.parody { margin: 0; padding: 8px 20px; border-top: 1px solid var(--ph-faint); color: var(--ph-dim); font-size: 12px; text-shadow: none; position: relative; z-index: 7; }
+.footnote { margin: 0; padding: 8px 20px; border-top: 1px solid var(--ph-faint); color: var(--ph-dim); font-size: 12px; text-shadow: none; position: relative; z-index: 7; }
 
 @media (max-width: 860px) {
   body { overflow: auto; }
