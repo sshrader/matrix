@@ -164,6 +164,15 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
 
   for (const p of ['/', '/admin', '/programs.js', '/miner-worker.js', '/degen.js', '/matrix.js', '/matrix.css', '/admin.js', '/favicon.svg', '/fonts/vt323.woff2', '/api/health']) check('serves ' + p, (await fetch(base + p)).status === 200);
   check('an unknown path is 404', (await fetch(base + '/server.js')).status === 404);
+  // The bridge view: station.js plus a versioned, gzipped, cached three.js that the page points at.
+  check('serves /station.js', (await fetch(base + '/station.js')).status === 200);
+  const tm = /window\.MF_THREE = '([^']+)'/.exec(home);
+  check('the home page names the three.js build', !!tm && /^\/vendor\/three-[\d.]+\.min\.js$/.test(tm[1]) && !home.includes('%THREE%'));
+  if (tm) {
+    const tr = await fetch(base + tm[1]), body = await tr.text();
+    check('three.js is served, cached and compressed', tr.status === 200 && /immutable/.test(tr.headers.get('cache-control')) && tr.headers.get('content-encoding') === 'gzip' && body.includes('WebGLRenderer'));
+  }
+  check('another three.js version is 404', (await fetch(base + '/vendor/three-0.0.1.min.js')).status === 404);
 
   server.close(); rpc.close();
   console.log(failed ? failed + ' FAILED' : 'All tests passed');

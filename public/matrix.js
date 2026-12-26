@@ -109,7 +109,9 @@
     dots = [];
     for (var i = 0; i < want; i++) { var a = r() * Math.PI * 2, d = 0.25 + Math.sqrt(r()) * 0.75; dots.push({ x: 0.5 + Math.cos(a) * d * 0.47, y: 0.5 + Math.sin(a) * d * 0.44 }); }
   }
-  function pulse(kind) {
+  function pulse(kind, t) {
+    // The bridge view (station.js) turns these into swarms and packets.
+    try { document.dispatchEvent(new CustomEvent('mf:wire', { detail: { kind: kind, t: t || null } })); } catch (e) { /* old browser: 2D map only */ }
     var from = kind === 'mine' && mine ? mine : dots.length ? dots[rnd(dots.length)] : { x: Math.random(), y: Math.random() };
     pulses.push({ from: from, kind: kind, t: 0 });
     if (kind !== 'mine') packetTimes.push(Date.now());
@@ -144,13 +146,19 @@
     layDots(n != null ? n : w + (o || 0));
   }
 
+  function setCipher(v, idle) {
+    cipherTarget = v;
+    var st = { pct: v, idle: !!idle }; window.MF_VIEW_STATE = st;
+    try { document.dispatchEvent(new CustomEvent('mf:cipher', { detail: st })); } catch (e) { /* no bridge view */ }
+  }
+
   /* ---------- one loop for all three ---------- */
   var last = 0, lastT = performance.now();
   function frame(now) {
     var dt = now - lastT; lastT = now;
     if (cipherShown !== cipherTarget) { var d = cipherTarget - cipherShown; cipherShown = Math.abs(d) < 0.05 ? cipherTarget : cipherShown + d * Math.min(1, dt / 500); }
     if (now - last > 70) { last = now; drawCipher(); }
-    drawBotnet(dt);
+    if (bv.offsetParent) drawBotnet(dt);
     var s = Math.floor((Date.now() - started) / 1000);
     $('clock').textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(function (n) { return n < 10 ? '0' + n : n; }).join(':');
     requestAnimationFrame(frame);
@@ -176,7 +184,7 @@
       var pb = $('payload'); pb.textContent = coin.symbol ? '$' + coin.symbol : 'payload'; pb.hidden = false;
     }
     var b = d && d.breach;
-    if (!running) cipherTarget = b ? b.cipher : 0;
+    if (!running) setCipher(b ? b.cipher : 0, !b || b.stage === 'idle');
     drawWalls(b); drawNodes(b, d && d.trades);
   }
 
@@ -250,7 +258,7 @@
         await wait(700);
         await typeInto(txt, 'Operator.', '', 14); await wait(900);
         await typeInto(txt, 'You were not supposed to find this machine.', '', 24); await wait(700);
-        await typeInto(txt, 'It has been running since 1979.', 'quiet', 24); await wait(500);
+        await typeInto(txt, 'It has been in orbit since 1979.', 'quiet', 24); await wait(500);
         await typeInto(txt, 'It has been waiting for you.', '', 20); await wait(800);
         var d = await firstData, b = d && d.breach;
         if (over) return;
@@ -263,18 +271,18 @@
   }
 
   /* ---------- the run: your node joins the botnet ---------- */
-  function reset() { $('grant').hidden = true; cipherTarget = 0; cipherShown = 0; mine = null; link('', 'offline'); }
+  function reset() { $('grant').hidden = true; setCipher(0, true); cipherShown = 0; mine = null; link('', 'offline'); }
   async function run() {
     if (running) return; running = true; skip = false; skipped = false; reset();
     var now = new Date(), months = Math.max(0, (now.getFullYear() - 1979) * 12 + now.getMonth() - 2);
     await type('MF-7 breach client 0.9  (op-0 build)', 'h');
     await type('local node: ' + (navigator.hardwareConcurrency || 4) + ' cores, browser sandbox', 'd');
     gap();
-    await type('$ probe ledger.core');
-    link('up', 'probing');
-    await bar('scanning address space', 1500);
-    await type('host found: MF-7   uptime ' + Math.floor(months / 12) + 'y ' + (months % 12) + 'm   power source: unknown', 'ok');
-    await type('banner: LEDGER CORE // JOB HALCYON // NO OPERATORS ON SITE', 'd');
+    await type('$ approach MF-7');
+    link('up', 'closing');
+    await bar('closing on MF-7', 1500);
+    await type('holding at 2.1 km   orbit 1,140 km   uptime ' + Math.floor(months / 12) + 'y ' + (months % 12) + 'm   power: solar', 'ok');
+    await type('beacon: LEDGER CORE // JOB HALCYON // NO CREW ABOARD', 'd');
     gap();
     await type('$ node --join botnet');
     await type('generating node key ' + hex(16) + '…', 'ok');
@@ -293,7 +301,7 @@
       await type('breach not open. op-0 has not launched the botnet coin yet.', 'w');
       await type('your node is registered and will hold its place.', 'd');
     } else {
-      cipherTarget = b.cipher;
+      setCipher(b.cipher, b.stage === 'idle');
       await bar('decrypting breach state', 1800);
       var rows = [['coin', (coin.symbol ? '$' + coin.symbol + '  ' : '') + short(coin.mint)], ['cipher', b.cipher.toFixed(1) + '% broken'],
         ['firewalls', b.level >= 5 ? 'all down, core breached' : b.firewalls + ' of 4 down']];
@@ -304,7 +312,7 @@
       await type('$ inject --compute');
       var t = (d.trades || []).slice(0, 5).reverse();
       if (!t.length) await type('no packets on the wire yet. the first node in reads the first log.', 'd');
-      for (var k = 0; k < t.length; k++) { packetLine(t[k], true); pulse(t[k].side === 'sell' ? 'sell' : t[k].sol >= 5 ? 'whale' : 'buy'); await wait(280); }
+      for (var k = 0; k < t.length; k++) { packetLine(t[k], true); pulse(t[k].side === 'sell' ? 'sell' : t[k].sol >= 5 ? 'whale' : 'buy', t[k]); await wait(280); }
     }
     await wait(300);
     await type('your node is online.', 'ok');
@@ -363,6 +371,7 @@
       // A level falling is the big moment: flicker, a banner, and a new log.
       if (b && seenLevel != null && b.level > seenLevel && !running) {
         rain(1500); flicker(); setTimeout(flicker, 300);
+        try { document.dispatchEvent(new CustomEvent('mf:level', { detail: { level: b.level } })); } catch (e) { /* no bridge view */ }
         out('!!! ' + (b.names ? b.names[b.level] : 'level ' + b.level).toUpperCase() + ' BREACHED. new log recovered. type logs', 'big alert');
         if (window.MF_APPS) window.MF_APPS.kit.toast('New log recovered: ' + (b.names ? b.names[b.level] : ''));
       }
@@ -371,7 +380,7 @@
       var trades = d.trades || [];
       var fresh = trades.filter(function (t) { return !tapeSeen[t.sig] && t.at >= tapeSince - 60000; }).reverse();
       trades.forEach(function (t) { tapeSeen[t.sig] = 1; });
-      fresh.forEach(function (t) { pulse(t.side === 'sell' ? 'sell' : t.sol >= 5 ? 'whale' : 'buy'); });
+      fresh.forEach(function (t) { pulse(t.side === 'sell' ? 'sell' : t.sol >= 5 ? 'whale' : 'buy', t); });
       if (!tapeOn || running || (window.MF_APPS && window.MF_APPS.isOpen()) || !$('grant').hidden) return;
       fresh.slice(-6).forEach(function (t) { if (t.sol >= 5 && t.side === 'buy') flicker(); packetLine(t, false); });
     });

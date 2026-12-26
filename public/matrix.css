@@ -383,3 +383,25 @@ summary { cursor: pointer; color: var(--ph); }
   .rain { position: fixed; z-index: 9; }
   .choice button { font-size: 24px; padding: 12px 18px; width: 100%; }
 }
+
+/* ---------- the bridge view: the 3D window above the console ---------- */
+.view { display: none; position: relative; flex: 0 0 auto; height: clamp(260px, 50vh, 620px); border-bottom: 1px solid var(--ph-faint); background: #000403; overflow: hidden; }
+.v3d .view { display: block; }
+.viewgl, .viewgl canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; display: block; }
+.vhud { position: absolute; inset: 0; pointer-events: none; padding: 10px 16px; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 1fr auto; font: 20px/1 var(--disp); }
+.vname { color: var(--ph-hot); }
+.vpct { grid-column: 2; grid-row: 1; color: var(--ph); }
+.vwarn { grid-column: 1; grid-row: 2; align-self: start; justify-self: center; margin-top: 6px; color: var(--red); text-shadow: 0 0 10px rgba(255,90,71,.7); animation: blink 1.2s steps(1) infinite; }
+.vrate { grid-column: 2; grid-row: 2; align-self: start; justify-self: end; margin-top: 4px; color: var(--ph-dim); font-size: 17px; }
+/* the 3D view takes over from the flat botnet map */
+.v3d .botnet { display: none; }
+@media (max-width: 860px) {
+  .v3d .term { height: auto; }
+  .v3d .view { height: 42dvh; min-height: 230px; }
+  .v3d .log { height: 40dvh; flex: none; }
+  .v3d .rack { display: none; }
+  .vhud { padding: 8px 12px; font-size: 17px; }
+  .vname .dim { display: none; }
+  .vrate { font-size: 14px; }
+}
+@media (prefers-reduced-motion: reduce) { .vwarn { animation: none; } }

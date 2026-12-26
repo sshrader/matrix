@@ -23,7 +23,7 @@ assert.strictEqual(t5.id, 3); assert.strictEqual(t5.pct, 50);
 assert.strictEqual(shown(t0), 0, 'nothing shown at the last level');
 assert.ok(Math.abs(shown(t5) / total(t5) - 0.5) < 0.02, 'half shown halfway');
 assert.ok(shown(t9) / total(t9) <= 0.75 + 1e-9, 'capped at 75%');
-assert.ok(!t9.partial.includes('We cannot find what powers it.'), 'the full last line is not given away');
+assert.ok(!t9.partial.includes('We cannot find who is listening.'), 'the full last line is not given away');
 assert.deepStrictEqual(lore.teaser(2, { coin: {}, curve: { progress: 50 } }), t5, 'the same letters every time');
 const vt = lore.teaser(5, { coin: {}, curve: { progress: 100, complete: true }, mcapUsd: 125000 });
 assert.strictEqual(vt.pct, 50, 'vault 1 halfway at $125K');

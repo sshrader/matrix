@@ -19,8 +19,8 @@ const LEVELS = [
 const LOGS = {
   intro: `> msg from op-0
 
-MF-7 went dark in 1979. The people who built it are gone.
-Its power never went off.
+MF-7 went into orbit in 1979. The people who built it are gone.
+It never came down, and it never switched off.
 
 For 47 years it has been running one job. Nobody knows what the job is.
 
@@ -55,12 +55,13 @@ Why would it do that.
   fw3: `FIREWALL 3 DOWN: power
 
 recovered: /var/power.log
-  1983-11-02  grid supply cut
-  1983-11-02  backup supply: source unknown
+  1983-11-02  ground link cut
+  1983-11-02  switching to solar
   1983-11-02 .. today  uptime unbroken
+  1983-11-02 .. today  transmitting: destination unknown
 
-MF-7 has had no grid power since 1983.
-It is still running. We cannot find what powers it.
+Nobody on the ground has spoken to MF-7 since 1983.
+It has been sending something ever since. We cannot find who is listening.
 - op-0`,
 
   fw4: `FIREWALL 4 DOWN: projects

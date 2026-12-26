@@ -554,12 +554,22 @@ const STATIC = {
   '/admin.js': ['admin.js', 'application/javascript; charset=utf-8'],
   '/programs.js': ['programs.js', 'application/javascript; charset=utf-8'],
   '/degen.js': ['degen.js', 'application/javascript; charset=utf-8'],
+  '/station.js': ['station.js', 'application/javascript; charset=utf-8'],
   '/miner-worker.js': ['miner-worker.js', 'application/javascript; charset=utf-8'],
   '/favicon.svg': ['favicon.svg', 'image/svg+xml'],
   '/fonts/vt323.woff2': ['fonts/vt323.woff2', 'font/woff2'],
   '/fonts/plex-mono-400.woff2': ['fonts/plex-mono-400.woff2', 'font/woff2'],
   '/fonts/plex-mono-500.woff2': ['fonts/plex-mono-500.woff2', 'font/woff2'],
 };
+// three.js for the bridge view, served from the installed package: versioned URL, cached for a week, gzipped once.
+const THREE_DIR = path.join(__dirname, 'node_modules', 'three'), THREE_VER = JSON.parse(fs.readFileSync(path.join(THREE_DIR, 'package.json'), 'utf8')).version, THREE_URL = '/vendor/three-' + THREE_VER + '.min.js';
+let threeJs = null;
+function serveThree(req, res) {
+  if (!threeJs) { const raw = fs.readFileSync(path.join(THREE_DIR, 'build', 'three.min.js')); threeJs = { raw, gz: require('zlib').gzipSync(raw, { level: 9 }) }; }
+  const gz = /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  res.writeHead(200, Object.assign({ 'Content-Type': 'application/javascript; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'public, max-age=604800, immutable', Vary: 'Accept-Encoding' }, gz ? { 'Content-Encoding': 'gzip' } : {}));
+  res.end(gz ? threeJs.gz : threeJs.raw);
+}
 const PAGE_HEADERS = { 'X-Frame-Options': 'DENY', 'Referrer-Policy': 'same-origin' };
 function serveFile(res, file, type, extra) {
   let data;
@@ -594,6 +604,7 @@ const server = http.createServer(async (req, res) => {
     { const sm = /^\/og\/([a-z]+)\/(\d{1,7})\/([A-Za-z0-9_-]{1,12})\.png$/.exec(p); if (sm) return shareImage(req, res, sm); }
     { const sm = /^\/s\/([a-z]+)\/(\d{1,7})\/([A-Za-z0-9_-]{1,12})$/.exec(p); if (sm) return sharePage(req, res, sm); }
     if (p === '/api/health') return send(res, 200, { ok: true });
+    if (p === THREE_URL) return serveThree(req, res);
     if (p === '/launch.js') {
       if (!fs.existsSync(LAUNCH_JS)) return send(res, 404, 'Not built yet. Run npm run build.');
       return serveFile(res, LAUNCH_JS, 'application/javascript; charset=utf-8');
@@ -605,7 +616,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' || p === '/index.html') {
       let html; try { html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'); } catch (e) { return send(res, 404, 'Not found'); }
       const coin = currentCoin();
-      html = html.split('%ORIGIN%').join(esc(baseUrl(req))).split('%TITLE%').join(esc(coin && coin.symbol ? 'MF-7 breach console · $' + coin.symbol : 'MF-7 breach console'));
+      html = html.split('%THREE%').join(THREE_URL).split('%ORIGIN%').join(esc(baseUrl(req))).split('%TITLE%').join(esc(coin && coin.symbol ? 'MF-7 breach console · $' + coin.symbol : 'MF-7 breach console'));
       res.writeHead(200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' }, PAGE_HEADERS));
       return res.end(html);
     }

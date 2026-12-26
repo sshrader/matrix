@@ -1,12 +1,12 @@
 # MF-7
 
-A meme coin with a story. MF-7 is a fictional mainframe that has been running one job since 1979. Visitors join the botnet, and the coin's real on-chain activity drives the breach:
+A meme coin with a story. MF-7 is a fictional ledger machine that has been in orbit, running one job, since 1979. Visitors join the botnet, and the coin's real on-chain activity drives the breach:
 
 | On-chain (real) | In the story |
 |---|---|
 | Bonding curve % | Cipher decryption % |
-| A buy | A packet: compute injected |
-| A sell | A trace: node disconnected |
+| A buy | A packet: compute injected, fired from the operators' ship |
+| A sell | A trace: node disconnected, and a trace swarm launched from MF-7 |
 | Curve at 20 / 40 / 60 / 80% | Firewalls 1 to 4 fall |
 | Graduation | The core is breached |
 | $250K / $1M / $5M / $25M market cap | Vaults 1 to 4 open |
@@ -91,6 +91,12 @@ Scores are kept in `DATA_DIR/scores.json` (the `/data` volume on Railway). They 
 ## The intro
 
 A first-time visitor gets the wake-up intro (`intro()` in `public/matrix.js`): MF-7 speaks, shows the real breach status, and offers a choice. **Join the botnet** cuts to the console through falling characters made from the coin's real transaction signatures and wallets. **Stay asleep** shows a 1999-style front page for the fictional Halcyon Data Systems; a blinking cursor in the corner pulls them back in. It plays once per browser (`?intro` or the `wake` command shows it again), and Esc or "skip intro" skips it. The falling characters also play when a level falls.
+
+## The bridge view
+
+The top of the console is a 3D view from the operators' ship, holding 2.1 km off MF-7 (`public/station.js`, three.js served from the installed package at a versioned, cached URL). The station's core-memory rings light up with the cipher %. Each real sell launches a swarm of punched cards with paper-tape tentacles that parks in front of the ship and reaches for the glass; sells of 5 SOL or more launch three and turn the bridge red. Each real buy fires packets that cut tentacles and knock cards loose, and three hits break a swarm; with no swarm to hit, packets fly into the core. Swarms pull back after 90 seconds. A level falling flashes the core and shakes the bridge.
+
+It only draws while it is on screen and no program window covers it. Phones and machines with 4 cores or fewer get a lighter scene. With reduced motion on, it shows still frames that update on each trade. Without WebGL the page falls back to the flat botnet map.
 
 ## The next log decrypts
 

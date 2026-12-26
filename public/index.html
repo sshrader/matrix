@@ -39,6 +39,15 @@
 
   <main class="deck">
     <section class="term" aria-label="Terminal">
+      <div class="view" id="view">
+        <div class="viewgl" id="viewgl"></div>
+        <div class="vhud" aria-hidden="true">
+          <span class="vname">MF-7 <span class="dim">holding at 2.1 km</span></span>
+          <span class="vwarn" id="vwarn" hidden></span>
+          <span class="vpct" id="vpct"></span>
+          <span class="vrate" id="vrate"></span>
+        </div>
+      </div>
       <div class="log" id="log" role="log" aria-live="off"></div>
       <form class="prompt" id="prompt" autocomplete="off">
         <label for="cmd">root@mf-7:~#</label>
@@ -115,5 +124,7 @@
 <script src="/matrix.js"></script>
 <script src="/programs.js"></script>
 <script src="/degen.js"></script>
+<script>window.MF_THREE = '%THREE%';</script>
+<script src="/station.js" defer></script>
 </body>
 </html>

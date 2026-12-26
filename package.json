@@ -9,7 +9,9 @@
     "test": "node test/server.test.js && node test/worker.test.cjs && node test/live.test.js && node test/lore.test.js",
     "test:guard": "esbuild test/guard.test.mjs --bundle --platform=node --outfile=dist/guard.test.cjs --log-level=warning && node dist/guard.test.cjs"
   },
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "dependencies": {
     "@pump-fun/pump-sdk": "4.3.1",
     "@raydium-io/raydium-sdk-v2": "0.2.87-alpha",
@@ -17,6 +19,7 @@
     "@solana/web3.js": "^1.98.4",
     "bn.js": "^5.2.2",
     "buffer": "^6.0.3",
-    "esbuild": "^0.25.0"
+    "esbuild": "^0.25.0",
+    "three": "0.149.0"
   }
 }
