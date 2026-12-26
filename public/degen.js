@@ -59,19 +59,19 @@
   };
 
   /* ---------- status bar ticker and dock button ---------- */
-  var tick = $('tick'), liveBtn = $('livebtn');
+  var tick = $('tick'), logsBtn = $('logsbtn');
   window.MF_LIVE.on(function (d) {
-    if (!d || !d.coin) { tick.hidden = true; liveBtn.hidden = true; return; }
+    var b = d && d.breach;
+    // A dot on logs when a level has opened since this visitor last read them.
+    if (b) logsBtn.classList.toggle('new', b.level > store.get('logsRead', 0));
+    if (!d || !d.coin) { tick.textContent = 'MF-7  breach not open'; tick.className = 'tick'; tick.hidden = false; return; }
     var sym = d.coin.symbol ? '$' + d.coin.symbol : 'coin';
-    liveBtn.textContent = sym + ' live'; liveBtn.hidden = false;
-    var parts = [sym];
+    var parts = [b ? (b.stage === 'curve' ? 'MF-7 ' + b.cipher.toFixed(1) + '% broken' : b.stage === 'done' ? 'MF-7 breached' : 'MF-7 core open') : 'MF-7', sym];
     if (d.price && (d.price.usd || d.price.sol)) parts.push(priceOf(d));
     if (d.mcapUsd || d.mcapSol) parts.push('mc ' + mcapOf(d));
-    if (d.curve && !d.curve.complete) parts.push('curve ' + d.curve.progress.toFixed(1) + '%');
-    else if (d.curve && d.curve.complete) parts.push('graduated');
     tick.textContent = parts.join('  ');
     tick.className = 'tick' + (d.change24h > 0 ? ' up' : d.change24h < 0 ? ' down' : '');
-    tick.hidden = parts.length < 2;
+    tick.hidden = false;
   });
   tick.addEventListener('click', function () { A.open('live'); });
   poll();
@@ -80,18 +80,19 @@
      $COIN live: the real numbers
      ===================================================================== */
   A.register('live', {
-    title: 'live coin', sub: 'Real numbers for the coin, read from the Solana chain and DexScreener. Refreshes every few seconds.',
+    title: 'breach status', sub: 'The breach runs on the coin\'s real numbers, read from the Solana chain and DexScreener every few seconds.',
     run: function (body) {
       var wrap = el('div', 'lv'), scanned = false, seen = {}, first = true;
+      var bline = el('p', 'lv-breach'); wrap.appendChild(bline);
       var top = el('div', 'lv-top'), price = el('p', 'lv-price'), chg = el('span', 'lv-chg'), stats = el('div', 'lv-stats');
       var pr = el('div'); pr.appendChild(price); pr.appendChild(chg); top.appendChild(pr); top.appendChild(stats);
       var acts = el('div', 'row lv-acts');
       var curve = el('div', 'lv-curve'), scan = el('div', 'lv-scan'), tape = el('div', 'lv-tape');
       wrap.appendChild(top); wrap.appendChild(acts);
-      wrap.appendChild(el('h3', null, 'Bonding curve')); wrap.appendChild(curve);
+      wrap.appendChild(el('h3', null, 'Cipher (the bonding curve)')); wrap.appendChild(curve);
       var cols = el('div', 'lv-cols'), c1 = el('div'), c2 = el('div');
       c1.appendChild(el('h3', null, 'Safety scan')); c1.appendChild(scan);
-      c2.appendChild(el('h3', null, 'Buys and sells')); c2.appendChild(tape);
+      c2.appendChild(el('h3', null, 'Packets and traces (buys and sells)')); c2.appendChild(tape);
       cols.appendChild(c1); cols.appendChild(c2); wrap.appendChild(cols);
       body.appendChild(wrap);
       price.textContent = 'Reading the chain…';
@@ -141,11 +142,13 @@
         var c = d.curve;
         if (!c) { curve.appendChild(el('p', 'd', d.venue === 'dex' ? 'This coin trades on a DEX pool, not a bonding curve.' : 'No bonding curve found for this coin yet.')); return; }
         var b = el('p', 'lv-bar'); b.textContent = bar(c.progress, narrow() ? 14 : 32) + ' ' + c.progress.toFixed(1) + '%'; curve.appendChild(b);
-        curve.appendChild(el('p', 'd', c.complete ? 'Graduated. It now trades on ' + (GRAD[c.venue] || 'a DEX') + '.' : solAmt(c.raisedSol) + ' of ' + solAmt(c.targetSol) + ' SOL raised. At 100% it graduates to ' + (GRAD[c.venue] || 'a DEX') + '.'));
+        var br = d.breach;
+        curve.appendChild(el('p', 'd', c.complete ? 'Cipher broken. The coin graduated and trades on ' + (GRAD[c.venue] || 'a DEX') + '. ' + (br && br.next ? br.next.name + ' opens at ' + br.next.need + '.' : '')
+          : solAmt(c.raisedSol) + ' of ' + solAmt(c.targetSol) + ' SOL raised. ' + (br && br.next ? br.next.name + ' falls at ' + br.next.need + '. ' : '') + 'The core opens at 100%, when the coin graduates to ' + (GRAD[c.venue] || 'a DEX') + '.'));
       }
       function drawTape(d) {
         var list = d.trades || [];
-        if (!list.length) { tape.textContent = ''; tape.appendChild(el('p', 'd', 'No trades seen yet. They appear here as they land.')); return; }
+        if (!list.length) { tape.textContent = ''; tape.appendChild(el('p', 'd', 'No packets on the wire yet. Buys and sells appear here as they land.')); return; }
         tape.textContent = '';
         list.forEach(function (t) {
           var row = el('a', 'trade ' + t.side + (seen[t.sig] || first ? '' : ' new'));
@@ -159,7 +162,9 @@
         first = false;
       }
       var off = window.MF_LIVE.on(function (d) {
-        if (!d || !d.coin) { price.textContent = 'No coin is set yet.'; return; }
+        var b = d && d.breach;
+        bline.textContent = !b || b.stage === 'idle' ? 'Breach not open' : b.stage === 'curve' ? 'MF-7 ' + b.cipher.toFixed(1) + '% broken' + (b.next ? '  \u00B7  next: ' + b.next.name + ' at ' + b.next.need : '') : b.stage === 'done' ? 'MF-7 fully breached' : 'Core breached' + (b.next ? '  \u00B7  next: ' + b.next.name + ' at ' + b.next.need : '');
+        if (!d || !d.coin) { price.textContent = 'op-0 has not launched the coin yet.'; return; }
         price.textContent = (d.coin.symbol ? '$' + d.coin.symbol + '  ' : '') + priceOf(d);
         chg.textContent = d.change24h != null ? (d.change24h > 0 ? '+' : '') + d.change24h.toFixed(1) + '% 24h' : '';
         chg.className = 'lv-chg ' + (d.change24h > 0 ? 'up' : d.change24h < 0 ? 'down' : '');
@@ -177,23 +182,63 @@
   });
 
   /* =====================================================================
+     logs: what the botnet has recovered. The server only sends a log's text once its level is open.
+     ===================================================================== */
+  A.register('logs', {
+    title: 'logs', sub: 'Files recovered from MF-7. A new one opens each time the botnet breaks through a level.',
+    run: function (body) {
+      var list = el('div', 'logs'); body.appendChild(list); list.appendChild(el('p', 'd', 'Decrypting…'));
+      var GLYPHS = '\u2591\u2592\u2593\u2588' + K.B58;
+      function scramble(lines) { var o = []; for (var i = 0; i < lines; i++) o.push(K.pick(GLYPHS, 20 + rnd(34))); return o.join('\n'); }
+      fetch('/api/logs').then(function (r) { return r.json(); }).then(function (j) {
+        list.textContent = '';
+        var read = store.get('logsRead', 0);
+        // The next sealed log first, as a teaser; then open logs, newest first; the rest of the sealed ones as one line each.
+        var open = j.logs.filter(function (L) { return L.open; }).reverse(), sealed = j.logs.filter(function (L) { return !L.open; });
+        var ordered = (sealed.length ? [sealed[0]] : []).concat(open);
+        ordered.forEach(function (L) {
+          var box = el('article', 'logent' + (L.open ? ' open' : ' sealed') + (L.open && L.id > read ? ' fresh' : ''));
+          var head = el('header'); head.appendChild(el('b', null, L.name));
+          head.appendChild(el('span', 'd', L.open ? (L.at && L.id > 0 ? 'recovered ' + new Date(L.at).toLocaleDateString() : 'open') : 'sealed. opens at ' + L.need));
+          box.appendChild(head);
+          var pre = el('pre');
+          if (L.open) {
+            // New logs type themselves out once.
+            if (L.id > read && !K.calm) { var i = 0, t = L.text; (function tick() { i = Math.min(t.length, i + 4); pre.textContent = t.slice(0, i); if (i < t.length) setTimeout(tick, 12); })(); }
+            else pre.textContent = L.text;
+          } else pre.textContent = scramble(4);
+          box.appendChild(pre); list.appendChild(box);
+        });
+        if (sealed.length > 1) {
+          var rest = el('div', 'logrest'); rest.appendChild(el('p', 'd', 'Still sealed:'));
+          sealed.slice(1).forEach(function (L) { var r = el('p', 'd'); r.appendChild(el('span', null, L.name)); r.appendChild(el('span', null, 'opens at ' + L.need)); rest.appendChild(r); });
+          list.appendChild(rest);
+        }
+        store.set('logsRead', j.level); $('logsbtn').classList.remove('new');
+        if (j.level >= 1) A.badge('reader');
+        list.appendChild(el('p', 'fic', 'MF-7, HALCYON and op-0 are fiction. The coin is a meme with no utility.'));
+      }, function () { list.textContent = ''; list.appendChild(el('p', 'w', 'The logs did not load. Try again in a moment.')); });
+    }
+  });
+
+  /* =====================================================================
      diamond hands: hold to stay in, let go to sell, before the rug
      ===================================================================== */
   var CHAT = {
-    calm: ['lfg', 'send it', 'we are so early', 'chart looks clean', 'dev based?', 'who is still holding', 'mcap is tiny', 'not selling', 'diamond hands only', 'gm', 'this has legs', 'quiet before the run'],
-    pump: ['MOONING', 'paper hands ngmi', 'told you', 'holding till 100x', 'this is the one', 'graduation soon', 'new ath', 'cant stop wont stop', 'my bags', 'up only'],
-    scare: ['DEV SOLD??', 'rug??', 'jeets dumping', 'who sold', 'im out', 'its over', 'dont panic', 'just a wick', 'buy the dip', 'stop loss hit', 'whale exiting'],
-    rug: ['RUGGED', 'liquidity pulled', 'dev wallet empty', 'gg', 'knew it', 'f']
+    calm: ['lfg', 'node online', 'we are so early', 'pulling HALCYON records', 'who else is in', 'stay quiet', 'not disconnecting', 'gm operators', 'this firewall is soft', 'quiet before the run', 'packets flowing'],
+    pump: ['WE ARE DEEP', 'keep pulling', 'core is close', 'paper hands ngmi', 'holding till the vault', 'this is the one', 'so much data', 'cant stop wont stop', 'up only'],
+    scare: ['TRACE INCOMING??', 'sysadmin awake?', 'disconnect now', 'who tripped the alarm', 'im out', 'its over', 'dont panic', 'just a ping', 'false alarm', 'they see us', 'MF-7 is scanning'],
+    rug: ['TRACED', 'node burned', 'connection severed', 'gg', 'knew it', 'f']
   };
   A.register('hands', {
-    title: 'diamond hands', sub: 'Press and hold to ape in. Let go to sell. The chart will try to shake you out, and at some point the dev pulls the rug.',
+    title: 'hold the connection', sub: 'Press and hold to stay connected to MF-7. The longer you stay, the more data you pull. Let go to bank it. If the trace finds you first, you lose it all.',
     run: function (body) {
-      var hud = el('div', 'dh-hud'), mult = el('span', 'dh-mult', '1.00x'), status = el('span', 'dh-status', 'Press and hold to ape in');
+      var hud = el('div', 'dh-hud'), mult = el('span', 'dh-mult', '1.00x'), status = el('span', 'dh-status', 'Press and hold to connect');
       hud.appendChild(mult); hud.appendChild(status);
       var main = el('div', 'dh-main'), stage = el('div', 'dh-stage'), cv = el('canvas'), chat = el('div', 'dh-chat');
       stage.appendChild(cv); main.appendChild(stage); main.appendChild(chat);
       var res = el('div', 'dh-res'); res.hidden = true; stage.appendChild(res);
-      var hold = btn('HOLD', 'dh-hold'); hold.setAttribute('aria-label', 'Hold to stay in. Release to sell.');
+      var hold = btn('CONNECT', 'dh-hold'); hold.setAttribute('aria-label', 'Hold to stay connected. Release to disconnect and bank your data.');
       var hist = el('div', 'dh-hist');
       body.appendChild(hud); body.appendChild(main); body.appendChild(hold); body.appendChild(el('p', 'd', 'Mouse, touch, or hold the space bar. Your last rounds:')); body.appendChild(hist);
 
@@ -216,9 +261,9 @@
         // The rug point: a 3% house edge, like a crash game. Half of rounds rug before 1.94x; 1 in 10 makes it past 9.7x.
         var crash = Math.max(1.01, 0.97 / (1 - Math.random()));
         R = { on: true, holding: true, t: 0, last: performance.now(), crash: crash, trend: 1, shown: 1, candles: [], cur: null, scare: null, nextScare: 2 + Math.random() * 4, chatAt: 0, rugT: 0, peak: 1 };
-        hold.classList.add('down'); hold.textContent = 'HOLDING';
+        hold.classList.add('down'); hold.textContent = 'CONNECTED';
         status.textContent = 'You are in. Do not let go.'; status.className = 'dh-status';
-        say('calm', 'aped in');
+        say('calm', 'connected');
         cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
       }
       function release() {
@@ -228,27 +273,27 @@
         finish(false);
       }
       function finish(rugged) {
-        R.on = false; hold.classList.remove('down'); hold.textContent = 'HOLD';
+        R.on = false; hold.classList.remove('down'); hold.textContent = 'CONNECT';
         var sold = rugged ? 0 : R.shown;
         history.push({ rug: rugged, at: R.crash, sold: sold }); if (history.length > 30) history = history.slice(-30); store.set('handsHist', history);
         drawHist();
         res.textContent = ''; res.hidden = false;
         if (rugged) {
-          status.textContent = 'Rugged at ' + R.crash.toFixed(2) + 'x. You held to zero.'; status.className = 'dh-status bad';
-          res.appendChild(el('p', 'big', 'Rugged'));
-          res.appendChild(el('p', null, 'The dev pulled the rug at ' + R.crash.toFixed(2) + 'x and you were still holding. Peak was ' + R.peak.toFixed(2) + 'x.'));
+          status.textContent = 'Traced at ' + R.crash.toFixed(2) + 'x. Your node burned.'; status.className = 'dh-status bad';
+          res.appendChild(el('p', 'big', 'Traced'));
+          res.appendChild(el('p', null, 'MF-7 traced you at ' + R.crash.toFixed(2) + 'x while you were still connected. Everything you pulled is gone. Peak was ' + R.peak.toFixed(2) + 'x.'));
           A.badge('rugged');
         } else {
           var score = Math.round(sold * 100), best = store.get('handsBest', 0);
-          status.textContent = 'Sold at ' + sold.toFixed(2) + 'x'; status.className = 'dh-status ok';
-          res.appendChild(el('p', 'big', 'Sold at ' + sold.toFixed(2) + 'x'));
-          res.appendChild(el('p', null, (R.crash > sold * 1.5 ? 'It ran to ' + R.crash.toFixed(2) + 'x before the rug. Paper hands?' : 'The rug came at ' + R.crash.toFixed(2) + 'x. Good exit.') + (score > best ? ' New personal best.' : ' Your best is ' + (best / 100).toFixed(2) + 'x.')));
+          status.textContent = 'Banked ' + sold.toFixed(2) + 'x'; status.className = 'dh-status ok';
+          res.appendChild(el('p', 'big', 'Banked ' + sold.toFixed(2) + 'x'));
+          res.appendChild(el('p', null, (R.crash > sold * 1.5 ? 'The trace did not come until ' + R.crash.toFixed(2) + 'x. Paper hands?' : 'The trace came at ' + R.crash.toFixed(2) + 'x. Clean exit.') + (score > best ? ' New personal best.' : ' Your best is ' + (best / 100).toFixed(2) + 'x.')));
           if (score > best) store.set('handsBest', score);
           if (sold >= 10) A.badge('hands10');
           K.scoreForm(res, 'hands', score);
-          K.shareRow(res, 'hands', score, 'Held diamond hands to ' + sold.toFixed(2) + 'x on MF/OS');
+          K.shareRow(res, 'hands', score, 'Held the connection to MF-7 for ' + sold.toFixed(2) + 'x');
         }
-        res.appendChild(btn('Hold again', 'ghost', function () { res.hidden = true; status.textContent = 'Press and hold to ape in'; status.className = 'dh-status'; mult.textContent = '1.00x'; R = null; draw(); }));
+        res.appendChild(btn('Connect again', 'ghost', function () { res.hidden = true; status.textContent = 'Press and hold to connect'; status.className = 'dh-status'; mult.textContent = '1.00x'; R = null; draw(); }));
       }
 
       function loop(now) {
@@ -300,7 +345,7 @@
           var y1 = Y(Math.max(c.o, c.c)), y2 = Y(Math.min(c.o, c.c));
           cx.fillRect(x + 1, y1, Math.max(1, cw - 2), Math.max(1, y2 - y1));
         });
-        if (!R) { cx.fillStyle = '#2f8a52'; cx.font = Math.min(28, Math.round(Wd / 19)) + 'px VT323, monospace'; cx.textAlign = 'center'; cx.fillText('the chart starts when you press HOLD', Wd / 2, Ht / 2); cx.textAlign = 'left'; }
+        if (!R) { cx.fillStyle = '#2f8a52'; cx.font = Math.min(28, Math.round(Wd / 19)) + 'px VT323, monospace'; cx.textAlign = 'center'; cx.fillText('the signal starts when you press CONNECT', Wd / 2, Ht / 2); cx.textAlign = 'left'; }
       }
 
       // Holding: mouse, touch, or the space bar. Losing focus counts as letting go.

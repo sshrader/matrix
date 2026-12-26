@@ -1,4 +1,4 @@
-// The dock programs: crack a wallet, mine a block, snipe the mempool, curve lab, keyspace, scores.
+// The dock programs: crack a firewall, compute a block, intercept packets, curve lab, keyspace, operators.
 // Everything is local and made up except the SHA-256 in the miner and the curve arithmetic, which are real.
 (function () {
   'use strict';
@@ -21,19 +21,20 @@
   /* ---------- toasts and badges ---------- */
   function toast(t) { var d = el('div', 'toast', t); $('toasts').appendChild(d); setTimeout(function () { d.remove(); }, 4200); }
   var BADGES = [
-    ['breach', 'Watched the breach', 'Let the opening run play to the end'],
-    ['crack', 'Wallet cracked', 'Crack any wallet'],
-    ['crack9', 'Deep crack', 'Crack a hard wallet'],
-    ['oneshot', 'Lucky guess', 'Crack a wallet on the first try'],
-    ['miner', 'Block found', 'Mine a block'],
-    ['miner6', 'Serious hashpower', 'Mine a block at difficulty 6 or more'],
-    ['chain', 'Chain of five', 'Mine five blocks on your chain'],
-    ['sniper', 'Mempool sniper', 'Score 25,000 in snipe'],
+    ['breach', 'Joined the botnet', 'Watch your node join, start to finish'],
+    ['crack', 'Firewall cracked', 'Crack any firewall'],
+    ['crack9', 'Deep crack', 'Crack a hard firewall'],
+    ['oneshot', 'Lucky guess', 'Crack a firewall on the first try'],
+    ['miner', 'Block computed', 'Compute a block'],
+    ['miner6', 'Serious hashpower', 'Compute a block at difficulty 6 or more'],
+    ['chain', 'Chain of five', 'Compute five blocks on your node\'s chain'],
+    ['sniper', 'Packet sniffer', 'Score 25,000 intercepting packets'],
     ['dlog', 'Discrete log', 'Find k in curve lab without brute force'],
     ['vast', 'Too big to guess', 'Max out the attacker in keyspace'],
-    ['hands10', 'Diamond hands', 'Sell at 10x or more in diamond hands'],
-    ['rugged', 'Held to zero', 'Get rugged in diamond hands'],
-    ['scanner', 'Did your research', 'Run the safety scan on the live coin']
+    ['hands10', 'Ghost in the wire', 'Disconnect at 10x or more holding the connection'],
+    ['rugged', 'Traced', 'Get traced while holding the connection'],
+    ['scanner', 'Did your research', 'Run the safety scan on the coin'],
+    ['reader', 'Read the logs', 'Open every log recovered so far']
   ];
   function badge(id) {
     var got = store.get('badges', {});
@@ -74,7 +75,7 @@
       return /^[A-Za-z0-9_-]{2,12}$/.test(v || '') ? v : store.get('handle', '') || 'anon';
     };
     var url = function () { return location.origin + '/s/' + game + '/' + Math.round(value) + '/' + encodeURIComponent(who()); };
-    var sym = function () { var d = window.MF_LIVE && window.MF_LIVE.data(); return d && d.coin && d.coin.symbol ? ' $' + d.coin.symbol : ''; };
+    var sym = function () { var d = window.MF_LIVE && window.MF_LIVE.data(); return d && d.coin && d.coin.symbol ? ' $' + d.coin.symbol : ' on MF-7'; };
     row.appendChild(btn('Share on X', 'sm', function () { window.open('https://x.com/intent/post?text=' + encodeURIComponent(text + sym()) + '&url=' + encodeURIComponent(url()), '_blank', 'noopener'); }));
     var cp = btn('Copy link', 'ghost sm', function () { try { navigator.clipboard.writeText(url()).then(function () { cp.textContent = 'Copied'; }); } catch (e) { cp.textContent = url(); } });
     row.appendChild(cp);
@@ -106,7 +107,7 @@
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && current) { e.stopPropagation(); close(); $('cmd').focus(); } }, true);
 
   /* =====================================================================
-     crack a wallet: a memory-dump password hack
+     crack a firewall: a memory-dump password hack
      ===================================================================== */
   var WORDS = ('BLOCK CHAIN TOKEN NONCE ASSET MINER STAKE SHARD PROOF VAULT WHALE ORDER CURVE PRIME FIELD CACHE NODES RELAY QUBIT PHASE SPEND TRADE SWAPS BURNS MINTS FORKS PAIRS LOGIC CRYPT ' +
     'BITCOIN LEDGERS WALLETS ORACLES SATOSHI MINTING STAKING HASHING SIGNERS BRIDGES ROLLUPS FAUCETS MEMPOOL GENESIS ADDRESS PRIVATE QUANTUM LATTICE ENTROPY CIPHERS KEYPAIR SHARDED BLOCKED ' +
@@ -116,13 +117,13 @@
   function likeness(a, b) { var n = 0; for (var i = 0; i < a.length; i++) if (a[i] === b[i]) n++; return n; }
 
   APPS.crack = {
-    title: 'crack a wallet', sub: 'Find the password in the memory dump. Wrong guesses show how many letters are in the right place.',
+    title: 'crack a firewall', sub: 'One of MF-7\'s firewall nodes. Find its password in the memory dump. Wrong guesses show how many letters are in the right place.',
     run: function (body) {
       var level = store.get('crackLevel', 'easy'), timers = [], P = null;
       var wrap = el('div', 'ck');
       var head = el('div', 'ck-head'), seg = el('div', 'seg');
       Object.keys(LEVELS).forEach(function (k) { var b = btn(LEVELS[k].label, 'ghost sm', function () { level = k; store.set('crackLevel', k); build(); }); b.dataset.k = k; seg.appendChild(b); });
-      seg.appendChild(btn('New target', 'ghost sm', function () { build(); }));
+      seg.appendChild(btn('New node', 'ghost sm', function () { build(); }));
       head.appendChild(seg);
       var info = el('div', 'ck-info'); head.appendChild(info);
       var grid = el('div', 'ck-grid'), dump = el('div', 'dump'), side = el('div', 'ck-side'), log = el('div', 'cklog');
@@ -136,9 +137,9 @@
       function say(t, cls) { var p = el('p', cls || '', t); log.appendChild(p); while (log.childNodes.length > 60) log.removeChild(log.firstChild); log.scrollTop = log.scrollHeight; }
       function drawInfo() {
         info.textContent = '';
-        info.appendChild(el('p', 'h', 'LEDGER CORE wallet lock v3.2'));
-        info.appendChild(el('p', null, 'Target  ' + P.target));
-        info.appendChild(el('p', null, 'Balance ' + fmt(P.balance, 2) + ' SOL'));
+        info.appendChild(el('p', 'h', 'MF-7 firewall node, lock v3.2'));
+        info.appendChild(el('p', null, 'Node  ' + P.target));
+        info.appendChild(el('p', null, 'Data  ' + fmt(P.balance, 0) + ' MB of HALCYON records'));
         var t = el('p', null, 'Attempts left  '), boxes = el('span', 'tries');
         boxes.textContent = Array(P.tries + 1).join('\u25A0 ') + Array(5 - P.tries).join('\u25A1 ');
         t.appendChild(boxes); info.appendChild(t);
@@ -250,7 +251,7 @@
         var n = 8;
         (function tick() {
           if (n === 0) { build(); return; }
-          say('> New target in ' + n, 'd'); n--;
+          say('> New node in ' + n, 'd'); n--;
           timers.push(setTimeout(tick, 1000));
         })();
       }
@@ -261,20 +262,20 @@
         say('> Password accepted', 'ok');
         badge('crack'); if (level === 'hard') badge('crack9'); if (P.guesses === 1) badge('oneshot');
         result.textContent = ''; result.hidden = false;
-        result.appendChild(el('p', 'big', 'Wallet open'));
+        result.appendChild(el('p', 'big', 'Firewall open'));
         var bal = el('p', 'h'), mine = el('p', 'd');
         result.appendChild(bal); result.appendChild(mine);
         var total = P.balance, t0 = performance.now();
         (function drain(now) {
           var f = calm ? 1 : Math.min(1, (now - t0) / 1600), left = total * (1 - f);
-          bal.textContent = 'Target balance ' + fmt(left, 2) + ' SOL';
-          mine.textContent = 'Moved to your wallet ' + fmt(total - left, 2) + ' SOL';
+          bal.textContent = 'Left on the node ' + fmt(left, 0) + ' MB';
+          mine.textContent = 'Pulled to your node ' + fmt(total - left, 0) + ' MB';
           if (f < 1) requestAnimationFrame(drain);
         })(t0);
         result.appendChild(el('p', null, 'Cracked in ' + secs.toFixed(1) + ' s with ' + P.guesses + ' guess' + (P.guesses === 1 ? '' : 'es') + ' on ' + L.label + '. Score ' + fmt(points) + '.'));
         scoreForm(result, 'crack', points);
-        shareRow(result, 'crack', points, 'Cracked a ' + L.label + ' wallet in ' + secs.toFixed(1) + ' s. Score ' + fmt(points) + ' on MF/OS');
-        result.appendChild(btn('Next target', 'ghost', build));
+        shareRow(result, 'crack', points, 'Cracked a ' + L.label + ' MF-7 firewall in ' + secs.toFixed(1) + ' s. Score ' + fmt(points));
+        result.appendChild(btn('Next node', 'ghost', build));
       }
       build();
       return function () { timers.forEach(clearTimeout); };
@@ -295,7 +296,7 @@
     parent.appendChild(el('b', 'z', m)); parent.appendChild(document.createTextNode(hex.slice(m.length)));
   }
   APPS.mine = {
-    title: 'mine a block', sub: 'Real SHA-256 proof-of-work, running in your browser. Each block you find links to the last.',
+    title: 'compute a block', sub: 'Real SHA-256 proof-of-work, running in your browser. Each block your node computes links to the last.',
     run: function (body) {
       var chain = store.get('chain', []), worker = null, mining = false, t0 = 0, zeros = store.get('mineZeros', 5);
       var tip = function () { return chain.length ? chain[chain.length - 1] : { height: 875000, hash: GENESIS }; };
@@ -317,7 +318,7 @@
       right.appendChild(stats); right.appendChild(el('p', 'd', 'Hashes as they go by')); right.appendChild(stream); right.appendChild(el('p', 'd', 'Closest so far')); right.appendChild(best);
       var chainBox = el('div', 'chainbox');
       wrap.appendChild(left); wrap.appendChild(right);
-      body.appendChild(wrap); body.appendChild(el('h3', null, 'Your chain')); body.appendChild(chainBox);
+      body.appendChild(wrap); body.appendChild(el('h3', null, 'Your node\'s chain')); body.appendChild(chainBox);
 
       var header = null;
       function drawDiff() { var z = +diff.value; diffTxt.textContent = z + ' leading zeros · about ' + fmt(Math.pow(16, z)) + ' hashes'; }
@@ -386,7 +387,7 @@
           store.set('chain', chain);
           badge('miner'); if (header.zeros >= 6) badge('miner6'); if (chain.length >= 5) badge('chain');
           drawChain(); refreshHeader();
-          var sh = el('div'); chainBox.appendChild(sh); shareRow(sh, 'mine', header.zeros, 'Mined block #' + fmt(header.height) + ' with ' + header.zeros + ' leading zeros on MF/OS');
+          var sh = el('div'); chainBox.appendChild(sh); shareRow(sh, 'mine', header.zeros, 'My node computed block #' + fmt(header.height) + ' with ' + header.zeros + ' leading zeros for the MF-7 botnet');
         });
       }
       diff.addEventListener('input', drawDiff);
@@ -399,7 +400,7 @@
      snipe the mempool: an arcade game
      ===================================================================== */
   APPS.snipe = {
-    title: 'snipe the mempool', sub: 'Click whale transactions before they reach the block. Skip the red honeypots. 45 seconds.',
+    title: 'intercept packets', sub: 'Grab the big packets before they reach the MF-7 core. Skip the red trace packets. 45 seconds.',
     run: function (body) {
       var hud = el('div', 'sn-hud'), hScore = el('span'), hCombo = el('span'), hTime = el('span'), hBlock = el('span');
       [hScore, hCombo, hTime, hBlock].forEach(function (s) { hud.appendChild(s); });
@@ -460,7 +461,7 @@
         cx.fillRect(bx, 10, 56, H - 20);
         cx.strokeStyle = '#2f8a52'; cx.strokeRect(bx + 0.5, 10.5, 55, H - 21);
         cx.save(); cx.translate(bx + 33, H / 2); cx.rotate(-Math.PI / 2); cx.fillStyle = '#2f8a52'; cx.font = '20px VT323, monospace'; cx.textAlign = 'center';
-        cx.fillText('next block #' + fmt(875120 + (G ? G.sealed : 0)), 0, 0); cx.restore();
+        cx.fillText('MF-7 core', 0, 0); cx.restore();
         if (!G) return;
         cx.font = '500 13px "Plex Mono", monospace'; cx.textBaseline = 'middle';
         G.txs.forEach(function (t) {
@@ -479,7 +480,7 @@
         hScore.textContent = 'score ' + fmt(G.score);
         hCombo.textContent = 'combo x' + G.combo;
         hTime.textContent = Math.max(0, Math.ceil(DUR - G.t)) + ' s';
-        hBlock.textContent = G.whales + ' whales';
+        hBlock.textContent = G.whales + ' big packets';
       }
       cv.addEventListener('pointerdown', function (e) {
         if (!G || !G.on) return;
@@ -488,7 +489,7 @@
           var t = G.txs[i], ty = laneY(t.lane), h = Math.min(30, laneH() - 8) + 10;
           if (x >= t.x - 4 && x <= t.x + t.w + 4 && Math.abs(y - ty) <= h / 2) {
             G.txs.splice(i, 1);
-            if (t.kind === 'honey') { G.score = Math.max(0, G.score - 1500); G.combo = 1; G.red = 1; pop(x, ty, '-1,500 honeypot', '#ff5a47'); }
+            if (t.kind === 'honey') { G.score = Math.max(0, G.score - 1500); G.combo = 1; G.red = 1; pop(x, ty, '-1,500 traced', '#ff5a47'); }
             else {
               var gain = Math.round(t.amt * G.combo * (t.kind === 'whale' ? 1 : 2));
               G.score += gain;
@@ -504,12 +505,12 @@
         if (G.score >= 25000) badge('sniper');
         var best = store.get('snipeBest', 0);
         if (G.score > best) store.set('snipeBest', G.score);
-        intro('Block sealed', ['Score ' + fmt(G.score) + ', ' + G.whales + ' whales sniped.' + (G.score > best ? ' New personal best.' : ' Your best is ' + fmt(best) + '.')], 'Play again');
+        intro('Window closed', ['Score ' + fmt(G.score) + ', ' + G.whales + ' big packets intercepted.' + (G.score > best ? ' New personal best.' : ' Your best is ' + fmt(best) + '.')], 'Play again');
         scoreForm(over, 'snipe', G.score);
-        if (G.score > 0) shareRow(over, 'snipe', G.score, 'Sniped ' + G.whales + ' whales out of the mempool. Score ' + fmt(G.score) + ' on MF/OS');
+        if (G.score > 0) shareRow(over, 'snipe', G.score, 'Intercepted ' + G.whales + ' big packets on the way to MF-7. Score ' + fmt(G.score));
       }
       draw();
-      intro('Mempool open', ['\u25C6 Whales score their size times your combo. Each one raises the combo, up to x8.', 'Small transactions score a little. Red \u2715 honeypots cost 1,500 and reset the combo.', 'A whale that reaches the block resets the combo too.'], 'Start');
+      intro('Wire open', ['\u25C6 Big packets score their size times your combo. Each one raises the combo, up to x8.', 'Small packets score a little. Red \u2715 trace packets cost 1,500 and reset the combo.', 'A big packet that reaches the core resets the combo too.'], 'Start');
       return function () { cancelAnimationFrame(raf); window.removeEventListener('resize', onResize); };
     }
   };
@@ -717,10 +718,10 @@
      scores: the shared board and your badges
      ===================================================================== */
   APPS.scores = {
-    title: 'scores', sub: 'The top ten for each game, and the badges you have on this device.',
+    title: 'operators', sub: 'The top ten operators in each program, and the badges you have on this device.',
     run: function (body) {
       var boards = el('div', 'sc'), mk = function (game, title) { var b = el('div', 'board'); b.appendChild(el('h3', null, title)); var ol = el('ol'); ol.appendChild(el('li', 'd', 'Loading…')); b.appendChild(ol); boards.appendChild(b); return ol; };
-      var handsOl = mk('hands', 'diamond hands'), crackOl = mk('crack', 'crack a wallet'), snipeOl = mk('snipe', 'snipe the mempool');
+      var handsOl = mk('hands', 'hold the connection'), crackOl = mk('crack', 'crack a firewall'), snipeOl = mk('snipe', 'intercept packets');
       body.appendChild(boards);
       fetch('/api/scores').then(function (r) { return r.json(); }).then(function (j) {
         [[handsOl, j.hands, true], [crackOl, j.crack], [snipeOl, j.snipe]].forEach(function (x) {

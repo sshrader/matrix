@@ -8,6 +8,7 @@ const crypto = require('crypto');
 const chain = require('./chain');
 const live = require('./live');
 const card = require('./card');
+const lore = require('./lore');
 
 const PORT = Number(process.env.PORT) || 3000;
 const DATA_DIR = process.env.DATA_DIR || (fs.existsSync('/data') ? '/data' : path.join(__dirname, 'data'));
@@ -183,18 +184,62 @@ function currentCoin() {
   if (c.tokenCa) { const rec = top && top.mint === c.tokenCa ? top : null; return { mint: c.tokenCa, symbol: c.tokenSymbol || (rec ? rec.symbol : ''), name: rec ? rec.name : '', dev: rec ? rec.wallet : '', venue: rec ? venueOf(rec) : null }; }
   return top ? { mint: top.mint, symbol: top.symbol, name: top.name, dev: top.wallet, venue: venueOf(top) } : null;
 }
+// ---- the MF-7 breach: story levels driven by the coin's real progress ----
+// The highest level reached is saved per network and coin, so logs stay open if the price falls back.
+const breachFile = (c) => path.join(DATA_DIR, 'breach-' + c.cluster + '.json');
+function loadBreach(c, mint) {
+  let b; try { b = JSON.parse(fs.readFileSync(breachFile(c), 'utf8')); } catch (e) { b = null; }
+  return b && b.mint === mint ? b : { mint, level: 0, at: { 0: Date.now() } };
+}
+function saveBreach(c, b) { const f = breachFile(c); fs.writeFileSync(f + '.tmp', JSON.stringify(b)); fs.renameSync(f + '.tmp', f); }
+// BREACH_LEVEL opens levels by hand (0 to 9), for previews or tests. It never closes a level.
+const forcedLevel = () => { const n = parseInt(env('BREACH_LEVEL'), 10); return n >= 0 && n <= 9 ? n : 0; };
+function breachLevel(snap) {
+  const c = cfg();
+  if (!snap || !snap.coin) return { level: Math.min(forcedLevel(), 0), at: { 0: Date.now() } };
+  const b = loadBreach(c, snap.coin.mint), want = Math.max(lore.levelNow(snap), forcedLevel());
+  if (want > b.level) {
+    for (let i = b.level + 1; i <= want; i++) b.at[i] = Date.now();
+    b.level = want; saveBreach(c, b);
+    console.log('MF-7 breach level ' + want + ' reached for ' + snap.coin.mint);
+  }
+  return b;
+}
+const OP_FILE = path.join(DATA_DIR, 'operators.json');
+const operatorCount = () => { try { return JSON.parse(fs.readFileSync(OP_FILE, 'utf8')).count || 0; } catch (e) { return 0; } };
+// A new visitor's operator number. The browser keeps it, so a visitor counts once.
+function newOperator(req, res) {
+  if (limited('op:' + clientIp(req), 10)) return send(res, 200, { n: operatorCount() || 1 });
+  const n = operatorCount() + 1;
+  fs.writeFileSync(OP_FILE + '.tmp', JSON.stringify({ count: n })); fs.renameSync(OP_FILE + '.tmp', OP_FILE);
+  send(res, 200, { n });
+}
+let LAST_SNAP = null;
+async function liveSnap() {
+  const snap = await feed.get(currentCoin());
+  const b = breachLevel(snap);
+  snap.breach = Object.assign(lore.breachOf(snap, b.level), { operators: operatorCount(), nodes: snap.holders ? snap.holders.count : null });
+  LAST_SNAP = snap;
+  return { snap, b };
+}
 async function liveApi(req, res) {
   if (limited('live:' + clientIp(req), 1500)) return send(res, 429, { error: 'Too many requests.' });
-  try { send(res, 200, await feed.get(currentCoin())); } catch (e) { console.error(e); send(res, 200, { ok: false, coin: null }); }
+  try { send(res, 200, (await liveSnap()).snap); } catch (e) { console.error(e); send(res, 200, { ok: false, coin: null, breach: lore.breachOf(null, 0) }); }
+}
+async function logsApi(req, res) {
+  if (limited('live:' + clientIp(req), 1500)) return send(res, 429, { error: 'Too many requests.' });
+  let level = 0, at = null;
+  try { const r = await liveSnap(); level = r.b.level; at = r.b.at; } catch (e) { console.error(e); }
+  send(res, 200, { level, logs: lore.logsFor(level, at) });
 }
 
 // ---- share pages and link-preview images ----
 const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const SHARE = {
-  hands: { min: 100, max: 100000, big: (v) => (v / 100).toFixed(2) + 'x', line: (n) => n + ' held diamond hands' },
-  crack: { min: 1, max: 20000, big: (v) => v.toLocaleString('en-US'), line: (n) => n + ' cracked a wallet' },
-  snipe: { min: 1, max: 2000000, big: (v) => v.toLocaleString('en-US'), line: (n) => n + ' sniped the mempool' },
-  mine: { min: 3, max: 8, big: (v) => '0'.repeat(v) + '\u2026', line: (n) => n + ' mined a block' },
+  hands: { min: 100, max: 100000, big: (v) => (v / 100).toFixed(2) + 'x', line: (n) => n + ' held the connection' },
+  crack: { min: 1, max: 20000, big: (v) => v.toLocaleString('en-US'), line: (n) => n + ' cracked a firewall' },
+  snipe: { min: 1, max: 2000000, big: (v) => v.toLocaleString('en-US'), line: (n) => n + ' intercepted packets' },
+  mine: { min: 3, max: 8, big: (v) => '0'.repeat(v) + '\u2026', line: (n) => n + ' computed a block' },
 };
 function shareOf(game, v, name) {
   const g = SHARE[game], n = Number(v);
@@ -212,7 +257,9 @@ function sendPng(res, buf) { res.writeHead(200, { 'Content-Type': 'image/png', '
 const hostOf = (req) => baseUrl(req).replace(/^https?:\/\//, '');
 function siteImage(req, res) {
   const coin = currentCoin(), host = hostOf(req);
-  sendPng(res, cachedPng('site|' + host + '|' + (coin ? coin.mint + coin.symbol : ''), () => card.siteCard({ host, symbol: coin && coin.symbol, mint: coin && coin.mint })));
+  const br = LAST_SNAP && LAST_SNAP.breach && coin && LAST_SNAP.coin && LAST_SNAP.coin.mint === coin.mint ? LAST_SNAP.breach : null;
+  const status = !br ? '' : br.stage === 'curve' ? Math.floor(br.cipher) + '% BROKEN' : br.stage === 'done' ? 'FULLY BREACHED' : 'CORE BREACHED';
+  sendPng(res, cachedPng('site|' + host + '|' + (coin ? coin.mint + coin.symbol : '') + '|' + status, () => card.siteCard({ host, symbol: coin && coin.symbol, mint: coin && coin.mint, status })));
 }
 function shareImage(req, res, m) {
   const s = shareOf(m[1], m[2], m[3]); if (!s) return send(res, 404, 'Not found');
@@ -224,7 +271,7 @@ function sharePage(req, res, m) {
   const s = shareOf(m[1], m[2], m[3]); if (!s) { res.writeHead(302, { Location: '/' }); return res.end(); }
   const base = baseUrl(req), img = base + '/og/' + s.game + '/' + s.v + '/' + s.who + '.png', title = s.line + ': ' + s.big;
   const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>' + esc(title) + '</title>'
-    + '<meta property="og:type" content="website"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="Break into the mainframe and beat it.">'
+    + '<meta property="og:type" content="website"><meta property="og:title" content="' + esc(title) + '"><meta property="og:description" content="MF-7 has been running since 1979. Join the botnet.">'
     + '<meta property="og:image" content="' + esc(img) + '"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
     + '<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + esc(title) + '"><meta name="twitter:image" content="' + esc(img) + '">'
     + '<meta http-equiv="refresh" content="0;url=/"><link rel="canonical" href="' + esc(base) + '/"></head><body style="background:#010d05;color:#7dffa6;font-family:monospace">'
@@ -524,6 +571,7 @@ function serveFile(res, file, type, extra) {
 }
 
 const ROUTES = {
+  'POST /api/operator': newOperator,
   'GET /api/scores': scoresApi,
   'POST /api/scores': postScore,
   'POST /api/admin/state': adminState,
@@ -543,6 +591,7 @@ const server = http.createServer(async (req, res) => {
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     if (p === '/api/state') return publicState(res);
     if (p === '/api/live') return await liveApi(req, res);
+    if (p === '/api/logs') return await logsApi(req, res);
     if (p === '/og.png') return siteImage(req, res);
     { const sm = /^\/og\/([a-z]+)\/(\d{1,7})\/([A-Za-z0-9_-]{1,12})\.png$/.exec(p); if (sm) return shareImage(req, res, sm); }
     { const sm = /^\/s\/([a-z]+)\/(\d{1,7})\/([A-Za-z0-9_-]{1,12})$/.exec(p); if (sm) return sharePage(req, res, sm); }
@@ -558,7 +607,7 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' || p === '/index.html') {
       let html; try { html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'); } catch (e) { return send(res, 404, 'Not found'); }
       const coin = currentCoin();
-      html = html.split('%ORIGIN%').join(esc(baseUrl(req))).split('%TITLE%').join(esc(coin && coin.symbol ? 'MF/OS tty3 · $' + coin.symbol : 'MF/OS tty3'));
+      html = html.split('%ORIGIN%').join(esc(baseUrl(req))).split('%TITLE%').join(esc(coin && coin.symbol ? 'MF-7 breach console · $' + coin.symbol : 'MF-7 breach console'));
       res.writeHead(200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' }, PAGE_HEADERS));
       return res.end(html);
     }

@@ -1,20 +1,26 @@
-// The scripted "breach". Everything here is made up: random addresses, random keys, a toy curve over F_97.
-// No network call is made except /api/state, which says which coin to show at the end.
+// The MF-7 breach console. The opening run puts the visitor's node into the botnet, then shows the real breach state:
+// the cipher is the coin's bonding curve, packets are real buys, traces are real sells. The story itself is fiction.
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
   var narrow = window.matchMedia && window.matchMedia('(max-width: 860px)').matches;
   var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  var running = false, skip = false, skipped = false, coin = null, cluster = 'devnet', venue = null, started = Date.now();
+  var running = false, skip = false, skipped = false, started = Date.now();
+  var D = null, op = 0, coin = null; // latest /api/live, this visitor's operator number, the coin
 
   /* ---------- helpers ---------- */
   var HEX = '0123456789abcdef', B58 = '123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz';
   function rnd(n) { return Math.floor(Math.random() * n); }
   function pick(s, n) { var o = ''; for (var i = 0; i < n; i++) o += s[rnd(s.length)]; return o; }
   function hex(n) { return pick(HEX, n); }
-  function addr() { return pick(B58, 44); }
   function pad(s, n) { s = String(s); while (s.length < n) s += ' '; return s; }
+  function fmt(n) { return Number(n).toLocaleString(); }
+  function short(a) { return a ? a.slice(0, 4) + '…' + a.slice(-4) : ''; }
   function wait(ms) { return new Promise(function (ok) { setTimeout(ok, skip ? 0 : calm ? Math.min(ms, 120) : ms); }); }
+  var store = {
+    get: function (k, d) { try { var v = localStorage.getItem('mf:' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('mf:' + k, JSON.stringify(v)); } catch (e) { /* convenience only */ } }
+  };
 
   /* ---------- the log ---------- */
   var log = $('log');
@@ -28,7 +34,6 @@
     return p;
   }
   function out(t, cls) { var p = add(cls); p.textContent = t; log.scrollTop = log.scrollHeight; return p; }
-  // Typed out a few characters per frame, the way a terminal draws a fast stream.
   function type(t, cls, cps) {
     var p = add(cls);
     if (skip || calm) { p.textContent = t; return Promise.resolve(p); }
@@ -42,14 +47,12 @@
     });
   }
   function gap() { add('gap'); }
-  // A progress bar redrawn in place. Lurches, as real ones do.
   function bar(label, ms, cls) {
     var p = add(cls), w = narrow ? 14 : 28, t0 = performance.now();
     return new Promise(function (ok) {
       (function tick(now) {
         var f = skip || calm ? 1 : Math.min(1, (now - t0) / ms);
-        var shown = f < 1 ? Math.min(f, Math.pow(f, 1.4) + Math.sin(f * 17) * 0.02) : 1;
-        var n = Math.round(shown * w);
+        var shown = f < 1 ? Math.min(f, Math.pow(f, 1.4) + Math.sin(f * 17) * 0.02) : 1, n = Math.round(shown * w);
         p.textContent = pad(label, narrow ? 0 : 30) + (narrow ? '\n' : '') + '[' + Array(n + 1).join('#') + Array(w - n + 1).join('.') + '] ' + pad(Math.round(shown * 100) + '%', 4);
         log.scrollTop = log.scrollHeight;
         if (f < 1) requestAnimationFrame(tick); else ok(p);
@@ -59,192 +62,193 @@
   function link(state, txt) { var l = $('link'); l.className = 'link ' + state; $('linktxt').textContent = txt; }
   function flicker() { if (calm) return; var c = $('crt'); c.classList.remove('flick'); void c.offsetWidth; c.classList.add('flick'); }
 
-  /* ---------- the curve: y^2 = x^3 + 7 over F_97 ---------- */
-  var P = 97, pts = [];
-  for (var x = 0; x < P; x++) for (var y = 0; y < P; y++) if ((y * y) % P === (x * x * x + 7) % P) pts.push([x, y]);
-  function inv(a) { a = ((a % P) + P) % P; var r = 1, e = P - 2; while (e) { if (e & 1) r = (r * a) % P; a = (a * a) % P; e >>= 1; } return r; }
-  function addPt(a, b) {
-    if (!a) return b; if (!b) return a;
-    if (a[0] === b[0] && (a[1] + b[1]) % P === 0) return null;
-    var l = a[0] === b[0] ? (3 * a[0] * a[0] * inv(2 * a[1])) % P : (((b[1] - a[1]) % P + P) * inv(b[0] - a[0])) % P;
-    var x3 = ((l * l - a[0] - b[0]) % P + 2 * P) % P;
-    return [x3, ((l * (a[0] - x3) - a[1]) % P + 2 * P) % P];
-  }
-  var G = pts[7], cur = null, k = 0, trail = [], curveOn = false;
-  var cv = $('curve'), cx = cv.getContext('2d');
-  function drawCurve() {
-    var W = cv.width, m = 14, s = (W - 2 * m) / (P - 1);
-    var X = function (v) { return m + v * s; }, Y = function (v) { return W - m - v * s; };
-    cx.fillStyle = '#010d05'; cx.fillRect(0, 0, W, W);
-    cx.strokeStyle = '#0c2f19'; cx.lineWidth = 1;
-    for (var g = 0; g <= P; g += 16) { cx.beginPath(); cx.moveTo(X(g), m); cx.lineTo(X(g), W - m); cx.moveTo(m, Y(g)); cx.lineTo(W - m, Y(g)); cx.stroke(); }
-    cx.fillStyle = '#2f8a52';
-    pts.forEach(function (p) { cx.fillRect(X(p[0]) - 1.5, Y(p[1]) - 1.5, 3, 3); });
-    if (trail.length > 1) {
-      for (var i = 1; i < trail.length; i++) {
-        var a = trail[i - 1], b = trail[i], f = i / trail.length;
-        cx.strokeStyle = 'rgba(125,255,166,' + (0.08 + f * 0.6) + ')'; cx.lineWidth = 1 + f;
-        cx.beginPath(); cx.moveTo(X(a[0]), Y(a[1])); cx.lineTo(X(b[0]), Y(b[1])); cx.stroke();
-      }
+  /* ---------- instrument 1: the cipher. Broken blocks are the bonding curve's progress. ---------- */
+  var cv = $('cipher'), cx = cv.getContext('2d'), COLS = 28, ROWS = 14, CELLS = COLS * ROWS;
+  var order = [], glyph = [], cipherShown = 0, cipherTarget = 0;
+  (function () {
+    // A fixed scatter, so the same blocks break in the same order on every visit.
+    var seed = 7; var r = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    for (var i = 0; i < CELLS; i++) { order.push(i); glyph.push(HEX[Math.floor(r() * 16)]); }
+    for (i = CELLS - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)), t = order[i]; order[i] = order[j]; order[j] = t; }
+  })();
+  var rank = []; order.forEach(function (c, i) { rank[c] = i; });
+  var noise = []; for (var n0 = 0; n0 < CELLS; n0++) noise.push(B58[rnd(58)]);
+  function drawCipher() {
+    var W = cv.width, H = cv.height, cw = W / COLS, ch = H / ROWS, broken = Math.round(CELLS * cipherShown / 100);
+    cx.fillStyle = '#010d05'; cx.fillRect(0, 0, W, H);
+    cx.font = Math.round(ch * 0.95) + 'px VT323, monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+    for (var i = 0; i < CELLS; i++) {
+      var x = (i % COLS) * cw + cw / 2, y = Math.floor(i / COLS) * ch + ch / 2;
+      if (rank[i] < broken) { cx.fillStyle = rank[i] > broken - 6 ? '#d4ffe0' : '#7dffa6'; cx.fillText(glyph[i], x, y); }
+      else { if (!calm && Math.random() < 0.06) noise[i] = B58[rnd(58)]; cx.fillStyle = '#154a2a'; cx.fillText(noise[i], x, y); }
     }
-    if (cur) {
-      cx.shadowColor = '#7dffa6'; cx.shadowBlur = 14; cx.fillStyle = '#d4ffe0';
-      cx.fillRect(X(cur[0]) - 4, Y(cur[1]) - 4, 8, 8); cx.shadowBlur = 0;
-    }
-    cx.fillStyle = '#ffb347'; cx.fillRect(X(G[0]) - 3, Y(G[1]) - 3, 6, 6);
-  }
-  function stepCurve() {
-    cur = addPt(cur, G); k++;
-    if (!cur) { trail = []; $('pt').textContent = 'P = O (wrapped)'; }
-    else { trail.push(cur); if (trail.length > 14) trail.shift(); $('pt').textContent = 'P = (' + cur[0] + ', ' + cur[1] + ')'; }
-    $('kval').textContent = 'k = ' + k;
-    drawCurve();
+    $('ciphpct').textContent = cipherShown.toFixed(1) + '% broken';
   }
 
-  /* ---------- the qubit register ---------- */
-  var qv = $('qubits'), qx = qv.getContext('2d'), QC = 48, QR = 12, cells = [], allocated = 0, qTarget = 0, qMode = 'idle';
-  for (var i = 0; i < QC * QR; i++) cells.push(Math.random());
-  function drawQubits() {
-    var cw = qv.width / QC, ch = qv.height / QR, on = Math.round(QC * QR * allocated / 1440);
-    qx.fillStyle = '#010d05'; qx.fillRect(0, 0, qv.width, qv.height);
-    for (var i = 0; i < cells.length; i++) {
-      var c = i % QC, r = Math.floor(i / QC), lit = i < on;
-      if (lit && !calm && qMode !== 'idle') cells[i] = Math.max(0, Math.min(1, cells[i] + (Math.random() - 0.5) * (qMode === 'hot' ? 0.6 : 0.25)));
-      var v = lit ? 0.25 + cells[i] * 0.75 : 0.08;
-      qx.fillStyle = lit ? 'rgba(125,255,166,' + v + ')' : 'rgba(47,138,82,' + v + ')';
-      qx.fillRect(c * cw + 1, r * ch + 1, cw - 2, ch - 2);
+  /* ---------- instrument 2: the firewalls ---------- */
+  var NAMES = ['msg from op-0', 'Firewall 1: perimeter', 'Firewall 2: personnel', 'Firewall 3: power', 'Firewall 4: projects', 'The core', 'Vault 1', 'Vault 2', 'Vault 3', 'Vault 4'];
+  function drawWalls(b) {
+    var ol = $('fw'); ol.textContent = '';
+    var level = b ? b.level : 0, names = (b && b.names) || NAMES;
+    for (var i = 1; i < names.length; i++) {
+      var li = document.createElement('li'), st = i <= level ? 'down' : i === level + 1 && b && b.stage !== 'idle' ? 'active' : 'sealed';
+      li.className = st;
+      var a = document.createElement('span'); a.textContent = names[i]; li.appendChild(a);
+      var s = document.createElement('span'); s.className = 'st';
+      s.textContent = st === 'down' ? 'breached' : st === 'active' ? (b.next && b.next.need ? 'at ' + b.next.need : 'active') : 'sealed';
+      li.appendChild(s); ol.appendChild(li);
     }
+    $('ciphnext').textContent = !b || b.stage === 'idle' ? 'breach not open' : b.stage === 'curve' ? 'firewall ' + Math.min(4, level + 1) + ' next' : b.stage === 'done' ? 'fully breached' : 'core breached';
   }
 
-  /* ---------- the key ---------- */
-  var keyEl = $('key'), keyChars = [], keyTrue = '', locked = 0;
-  function newKey() {
-    keyTrue = hex(64); locked = 0; keyEl.textContent = ''; keyChars = [];
-    for (var i = 0; i < 64; i++) { var s = document.createElement('span'); s.textContent = '·'; keyEl.appendChild(s); keyChars.push(s); }
-    $('kbits').textContent = '0 / 256 bits';
+  /* ---------- instrument 3: the botnet. Real trades travel as packets. ---------- */
+  var bv = $('botnet'), bx = bv.getContext('2d'), dots = [], pulses = [], mine = null, packetTimes = [];
+  function layDots(n) {
+    var want = Math.min(260, Math.max(0, n)), seed = 11;
+    var r = function () { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    dots = [];
+    for (var i = 0; i < want; i++) { var a = r() * Math.PI * 2, d = 0.25 + Math.sqrt(r()) * 0.75; dots.push({ x: 0.5 + Math.cos(a) * d * 0.47, y: 0.5 + Math.sin(a) * d * 0.44 }); }
   }
-  var keySpin = false;
-  function drawKey() {
-    if (!keySpin) return;
-    for (var i = locked; i < 64; i++) { keyChars[i].className = 'spin'; keyChars[i].textContent = HEX[rnd(16)]; }
+  function pulse(kind) {
+    var from = kind === 'mine' && mine ? mine : dots.length ? dots[rnd(dots.length)] : { x: Math.random(), y: Math.random() };
+    pulses.push({ from: from, kind: kind, t: 0 });
+    if (kind !== 'mine') packetTimes.push(Date.now());
   }
-  function lockKey(n) {
-    for (; locked < Math.min(64, n); locked++) { keyChars[locked].className = 'lock'; keyChars[locked].textContent = keyTrue[locked]; }
-    $('kbits').textContent = (locked * 4) + ' / 256 bits';
+  function drawBotnet(dt) {
+    var W = bv.width, H = bv.height;
+    bx.fillStyle = '#010d05'; bx.fillRect(0, 0, W, H);
+    bx.fillStyle = '#2f8a52';
+    dots.forEach(function (d) { bx.fillRect(d.x * W - 1.5, d.y * H - 1.5, 3, 3); });
+    if (mine) { bx.fillStyle = '#ffb347'; bx.fillRect(mine.x * W - 3, mine.y * H - 3, 6, 6); }
+    pulses = pulses.filter(function (p) { p.t += dt / 900; return p.t < 1; });
+    pulses.forEach(function (p) {
+      var f = p.kind === 'sell' ? 1 - p.t : p.t, x = (p.from.x + (0.5 - p.from.x) * f) * W, y = (p.from.y + (0.5 - p.from.y) * f) * H;
+      bx.strokeStyle = p.kind === 'sell' ? 'rgba(255,179,71,.35)' : 'rgba(125,255,166,.3)';
+      bx.beginPath(); bx.moveTo(p.from.x * W, p.from.y * H); bx.lineTo(W / 2, H / 2); bx.stroke();
+      bx.fillStyle = p.kind === 'sell' ? '#ffb347' : p.kind === 'whale' ? '#ffffff' : '#d4ffe0';
+      var s = p.kind === 'whale' ? 6 : 4; bx.fillRect(x - s / 2, y - s / 2, s, s);
+    });
+    // MF-7 itself, in the middle.
+    bx.fillStyle = '#010d05'; bx.fillRect(W / 2 - 26, H / 2 - 11, 52, 22);
+    bx.strokeStyle = '#7dffa6'; bx.strokeRect(W / 2 - 26.5, H / 2 - 11.5, 53, 23);
+    bx.fillStyle = '#d4ffe0'; bx.font = '20px VT323, monospace'; bx.textAlign = 'center'; bx.textBaseline = 'middle'; bx.fillText('MF-7', W / 2, H / 2 + 1);
+    var now = Date.now(); packetTimes = packetTimes.filter(function (t) { return now - t < 60000; });
+    $('pkts').textContent = packetTimes.length + ' packet' + (packetTimes.length === 1 ? '' : 's') + ' / min';
+  }
+  // Dots are holders when the RPC can count them; otherwise the wallets seen trading plus this site's operators.
+  var walletsSeen = {};
+  function drawNodes(b, trades) {
+    (trades || []).forEach(function (t) { walletsSeen[t.wallet] = 1; });
+    var n = b && b.nodes != null ? b.nodes : null, o = b ? b.operators : 0, w = Object.keys(walletsSeen).length;
+    $('nodes').textContent = n != null ? fmt(n) + ' nodes' : w ? fmt(w) + ' wallets on the wire' : o ? fmt(o) + ' operators' : '– nodes';
+    layDots(n != null ? n : w + (o || 0));
   }
 
-  /* ---------- one animation loop for all three instruments ---------- */
-  var last = 0, curveEvery = 260;
+  /* ---------- one loop for all three ---------- */
+  var last = 0, lastT = performance.now();
   function frame(now) {
-    if (now - last > 70) {
-      last = now;
-      if (qTarget > allocated) { allocated = Math.min(qTarget, allocated + Math.max(4, (qTarget - allocated) * 0.08)); $('qalloc').textContent = Math.round(allocated).toLocaleString() + ' / 1,440 allocated'; }
-      drawQubits(); drawKey();
-      if (qMode !== 'idle') $('coh').textContent = 'fidelity ' + (99.2 + Math.random() * 0.7).toFixed(2) + '%';
-    }
-    if (curveOn && now - (frame.c || 0) > curveEvery) { frame.c = now; stepCurve(); }
+    var dt = now - lastT; lastT = now;
+    if (cipherShown !== cipherTarget) { var d = cipherTarget - cipherShown; cipherShown = Math.abs(d) < 0.05 ? cipherTarget : cipherShown + d * Math.min(1, dt / 500); }
+    if (now - last > 70) { last = now; drawCipher(); }
+    drawBotnet(dt);
     var s = Math.floor((Date.now() - started) / 1000);
     $('clock').textContent = [Math.floor(s / 3600), Math.floor(s / 60) % 60, s % 60].map(function (n) { return n < 10 ? '0' + n : n; }).join(':');
     requestAnimationFrame(frame);
   }
 
-  /* ---------- the run ---------- */
-  function reset() {
-    $('grant').hidden = true; trail = []; cur = null; k = 0; curveOn = false; allocated = 0; qTarget = 0; qMode = 'idle';
-    $('kval').textContent = 'k = 0'; $('pt').textContent = 'P = O'; $('qalloc').textContent = '0 / 1,440 allocated'; $('coh').textContent = 'fidelity –';
-    newKey(); keySpin = false; drawCurve(); drawQubits(); link('', 'offline');
+  /* ---------- data ---------- */
+  var firstData = fetch('/api/live').then(function (r) { return r.json(); }).catch(function () { return null; });
+  function operatorNumber() {
+    var n = store.get('op', 0);
+    if (n) return Promise.resolve(n);
+    return fetch('/api/operator', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) { store.set('op', j.n); return j.n; }).catch(function () { return 0; });
   }
+  function stageLine(b) {
+    if (!b || b.stage === 'idle') return 'The breach has not started. op-0 has not opened the botnet yet.';
+    if (b.stage === 'curve') return 'MF-7 is ' + b.cipher.toFixed(1) + '% broken. ' + (b.next ? b.next.name.replace(/:.*/, '') + ' falls at ' + b.next.need.replace(' decrypted', '') + '. ' : '') + 'Every buy adds compute.';
+    if (b.stage === 'vault') return 'The core is breached. ' + (b.next ? b.next.name + ' opens at ' + b.next.need + '.' : '');
+    return 'MF-7 is fully breached. Chapter 2 is sealed.';
+  }
+  function apply(d) {
+    D = d;
+    if (d && d.coin) {
+      coin = d.coin;
+      var pb = $('payload'); pb.textContent = coin.symbol ? '$' + coin.symbol : 'payload'; pb.hidden = false;
+    }
+    var b = d && d.breach;
+    if (!running) cipherTarget = b ? b.cipher : 0;
+    drawWalls(b); drawNodes(b, d && d.trades);
+  }
+
+  /* ---------- the run: your node joins the botnet ---------- */
+  function reset() { $('grant').hidden = true; cipherTarget = 0; cipherShown = 0; mine = null; link('', 'offline'); }
   async function run() {
     if (running) return; running = true; skip = false; skipped = false; reset();
-    var target = addr(), relay = '203.0.113.' + (10 + rnd(240)), port = 4000 + rnd(900);
-    $('target').textContent = 'target ' + target.slice(0, 4) + '…' + target.slice(-4);
-
-    await type('MF/OS 9.4.1 (tty3)  build 2612.24', 'h');
-    await type('cold boot: memory 65536K ok, 4 cores, 1 tube', 'd');
-    await type('loading modules: qnet  surface_code  shor_kit  ecdlp  lattice_probe', 'd');
-    await wait(300); gap();
-
-    await type('$ uplink --relay ' + relay + ':' + port + ' --stealth');
-    link('up', 'dialing'); await wait(500);
-    await type('resolving relay chain: 3 hops', 'ok');
-    await type('tls 1.3 handshake, x25519 + ml-kem-768', 'ok');
-    await type('session downgraded to classical x25519 (relay misconfigured)', 'w');
-    link('up', 'linked');
-    await type('mainframe banner: LEDGER CORE // AUTHORIZED OPERATORS ONLY', 'd');
-    await wait(400); gap();
-
-    await type('$ enum --signature-schemes');
-    await wait(300);
-    var c1 = narrow ? 10 : 22, c2 = narrow ? 10 : 14, c3 = narrow ? 0 : 12;
-    out(pad('scheme', c1) + pad('curve', c2) + (narrow ? '' : pad('keys seen', c3)) + 'status', 'd');
-    var rows = [['ecdsa', 'secp256k1', 'r'], ['eddsa', 'ed25519', 'r'], ['ecdsa', 'p-256', 'r'], ['ml-dsa-65', 'lattice', ''], ['slh-dsa', 'hash', '']];
-    for (var r = 0; r < rows.length; r++) {
-      var bad = rows[r][2] === 'r';
-      out(pad(rows[r][0], c1) + pad(rows[r][1], c2) + (narrow ? '' : pad((40000 + rnd(900000)).toLocaleString(), c3)) + (bad ? 'exposed' : narrow ? 'pq, skip' : 'post-quantum, skip'), bad ? 'tbl' : 'd');
-      await wait(160);
-    }
-    await type('3 elliptic curve schemes accept a short discrete log attack', 'w');
-    await type('picking target with exposed public key: ' + target, 'h');
-    await wait(400); gap();
-
-    await type('$ qalloc --logical 1440 --code surface --distance 27');
-    qMode = 'warm'; qTarget = 1440;
-    await bar('allocating logical qubits', 3800);
-    await type('physical qubits bound: 487,296 across 6 cryostats', 'ok');
-    await bar('magic state distillation', 2600);
-    await type('error rate per round 1.1e-15, within budget', 'ok');
-    await wait(300); gap();
-
-    await type('$ shor --ecdlp --curve secp256k1 --pubkey ' + target.slice(0, 12) + '…');
-    curveOn = true; curveEvery = 240; qMode = 'hot'; link('hot', 'exploit running');
-    await type('building controlled point addition circuit: 2^20 Toffoli per add', 'd');
-    for (var q = 1; q <= 4; q++) {
-      await bar('quantum fourier transform ' + q + '/4', 1700 + rnd(900));
-      if (q === 2) { await type('phase estimate drifted 0.003 rad, re-running window', 'w'); flicker(); }
-    }
-    curveEvery = 90;
-    await type('measured period r, continued fractions converge', 'ok');
+    var now = new Date(), months = Math.max(0, (now.getFullYear() - 1979) * 12 + now.getMonth() - 2);
+    await type('MF-7 breach client 0.9  (op-0 build)', 'h');
+    await type('local node: ' + (navigator.hardwareConcurrency || 4) + ' cores, browser sandbox', 'd');
     gap();
+    await type('$ probe ledger.core');
+    link('up', 'probing');
+    await bar('scanning address space', 1500);
+    await type('host found: MF-7   uptime ' + Math.floor(months / 12) + 'y ' + (months % 12) + 'm   power source: unknown', 'ok');
+    await type('banner: LEDGER CORE // JOB HALCYON // NO OPERATORS ON SITE', 'd');
+    gap();
+    await type('$ node --join botnet');
+    await type('generating node key ' + hex(16) + '…', 'ok');
+    await type('handshake with op-0 relay', 'ok');
+    op = await operatorNumber();
+    mine = { x: 0.08 + Math.random() * 0.84, y: Math.random() < 0.5 ? 0.12 : 0.88 };
+    pulse('mine');
+    out(op ? 'OPERATOR #' + fmt(op) : 'OPERATOR ONLINE', 'big');
+    link('up', 'in botnet');
+    await wait(500); gap();
 
-    await type('$ recover --priv --verify');
-    keySpin = true;
-    for (var b = 8; b <= 64; b += 8) {
-      await wait(650 + rnd(500));
-      lockKey(b);
-      out('  bits ' + pad((b - 8) * 4 + '-' + (b * 4 - 1), 9) + keyTrue.slice(b - 8, b), 'd');
-      if (b === 40) { await type('  checksum mismatch on word 5, recomputing', 'r'); flicker(); await wait(500); }
+    await type('$ sync --breach-state');
+    var d = await firstData; if (d) apply(d);
+    var b = d && d.breach;
+    if (!d || !d.coin) {
+      await type('breach not open. op-0 has not launched the botnet coin yet.', 'w');
+      await type('your node is registered and will hold its place.', 'd');
+    } else {
+      cipherTarget = b.cipher;
+      await bar('decrypting breach state', 1800);
+      var rows = [['coin', (coin.symbol ? '$' + coin.symbol + '  ' : '') + short(coin.mint)], ['cipher', b.cipher.toFixed(1) + '% broken'],
+        ['firewalls', b.level >= 5 ? 'all down, core breached' : b.firewalls + ' of 4 down']];
+      if (b.nodes != null) rows.push(['nodes', fmt(b.nodes)]);
+      if (b.next) rows.push(['next', b.next.name + ' at ' + b.next.need]);
+      for (var i = 0; i < rows.length; i++) { out('  ' + pad(rows[i][0], 11) + rows[i][1], i === 1 ? 'h' : 'tbl'); await wait(140); }
+      gap();
+      await type('$ inject --compute');
+      var t = (d.trades || []).slice(0, 5).reverse();
+      if (!t.length) await type('no packets on the wire yet. the first node in reads the first log.', 'd');
+      for (var k = 0; k < t.length; k++) { packetLine(t[k], true); pulse(t[k].side === 'sell' ? 'sell' : t[k].sol >= 5 ? 'whale' : 'buy'); await wait(280); }
     }
-    keySpin = false; curveOn = false; qMode = 'warm';
-    await type('derived public key matches target', 'ok');
-    await type('test signature over 32 zero bytes: valid', 'ok');
-    await wait(500); flicker(); link('up', 'root');
-    out('ACCESS GRANTED', 'big');
-    await wait(900);
+    await wait(300);
+    await type('your node is online.', 'ok');
+    flicker();
     if (!skipped && window.MF_APPS) window.MF_APPS.badge('breach');
     running = false;
-    if (window.MF_APPS && window.MF_APPS.isOpen()) out('payload staged. press ' + $('payload').textContent + ' in the dock, or type ca.', 'h');
+    if (D) apply(D);
+    if (window.MF_APPS && window.MF_APPS.isOpen()) out('type ca for the contract address, or logs for what we have recovered.', 'h');
     else grant();
   }
 
   function grant() {
     if (window.MF_APPS) window.MF_APPS.close();
     $('grant').hidden = false;
-    $('grantbig').textContent = 'Access granted';
-    $('grantsub').textContent = 'Root shell open on mf-7. Payload staged.';
-    showCoin();
-    $('close').hidden = false;
-    var b = coin ? $('copy') : $('close'); setTimeout(function () { b.focus(); }, 50);
-  }
-  function showCoin() {
+    $('grantbig').textContent = 'Node online';
+    $('grantsub').textContent = stageLine(D && D.breach);
+    $('grantop').textContent = op ? 'You are operator #' + fmt(op) + '.' : '';
     var box = $('ca');
-    if (!coin) { box.hidden = true; return; }
-    box.hidden = false;
-    $('sym').textContent = coin.symbol ? '$' + coin.symbol : 'Contract address';
-    $('catext').textContent = coin.mint;
-    var t = $('trade');
-    t.href = cluster !== 'mainnet' ? 'https://explorer.solana.com/address/' + coin.mint + '?cluster=devnet' : venue === 'pump' ? 'https://pump.fun/coin/' + coin.mint : 'https://dexscreener.com/solana/' + coin.mint;
-    t.textContent = cluster !== 'mainnet' ? 'Open on Explorer (devnet)' : venue === 'pump' ? 'Open on pump.fun' : 'Open chart';
-    t.hidden = false;
+    if (coin) {
+      box.hidden = false;
+      $('sym').textContent = coin.symbol ? '$' + coin.symbol : 'Contract address';
+      $('catext').textContent = coin.mint;
+      var t = $('trade'); t.href = D && D.links ? D.links.trade : 'https://pump.fun/coin/' + coin.mint; t.hidden = false;
+    } else box.hidden = true;
+    $('close').hidden = false;
+    setTimeout(function () { (coin ? $('copy') : $('close')).focus(); }, 50);
   }
   function copyCa(btn) {
     if (!coin) return;
@@ -252,64 +256,70 @@
     try { navigator.clipboard.writeText(coin.mint).then(function () { done(true); }, function () { done(false); }); } catch (e) { done(false); }
   }
   $('copy').addEventListener('click', function () { copyCa(this); });
-  $('again').addEventListener('click', function () { $('grant').hidden = true; out(''); run(); });
+  $('readlogs').addEventListener('click', function () { $('grant').hidden = true; if (window.MF_APPS) window.MF_APPS.open('logs'); });
   $('close').addEventListener('click', function () { $('grant').hidden = true; $('cmd').focus(); });
+  $('payload').addEventListener('click', grant);
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape') { if (!$('grant').hidden) { $('grant').hidden = true; $('cmd').focus(); } else if (running) { skip = true; skipped = true; } }
   });
 
-  /* ---------- live trade tape: real buys and sells print in the log once the breach is done ---------- */
-  var tapeOn = true, tapeSince = Date.now(), tapeSeen = {};
-  function hookTape() {
+  /* ---------- the live wire: real buys are packets, real sells are traces ---------- */
+  var tapeOn = true, tapeSince = Date.now(), tapeSeen = {}, seenLevel = null;
+  function solAmt(v) { return v >= 100 ? fmt(Math.round(v)) : v >= 1 ? v.toFixed(2) : v.toFixed(3); }
+  function packetLine(t, accepted) {
+    var who = 'node ' + t.wallet + (t.dev ? ' (op-0)' : '');
+    if (narrow) { out((t.side === 'buy' ? '>> +' : '!! -') + solAmt(t.sol) + ' SOL  ' + t.wallet + (t.dev ? ' op-0' : t.side === 'buy' && t.sol >= 5 ? ' \u25C6' : ''), t.side === 'buy' ? 'h' : 'w'); return; }
+    if (t.side === 'buy') out('>> packet   ' + pad(who, 22) + pad('+' + solAmt(t.sol) + ' SOL', 13) + (t.sol >= 5 ? '\u25C6 brute-force burst' : accepted ? '[accepted]' : 'compute added'), 'h');
+    else out('!! trace    ' + pad(who, 22) + pad('-' + solAmt(t.sol) + ' SOL', 13) + 'node disconnected', 'w');
+  }
+  function hookLive() {
     if (!window.MF_LIVE) return;
     window.MF_LIVE.on(function (d) {
-      if (!d || !d.trades) return;
-      var fresh = d.trades.filter(function (t) { return !tapeSeen[t.sig] && t.at >= tapeSince - 60000; }).reverse();
-      d.trades.forEach(function (t) { tapeSeen[t.sig] = 1; });
+      if (!d) return;
+      var b = d.breach;
+      // A level falling is the big moment: flicker, a banner, and a new log.
+      if (b && seenLevel != null && b.level > seenLevel && !running) {
+        flicker(); setTimeout(flicker, 300);
+        out('!!! ' + (b.names ? b.names[b.level] : 'level ' + b.level).toUpperCase() + ' BREACHED. new log recovered. type logs', 'big alert');
+        if (window.MF_APPS) window.MF_APPS.kit.toast('New log recovered: ' + (b.names ? b.names[b.level] : ''));
+      }
+      if (b) seenLevel = b.level;
+      apply(d);
+      var trades = d.trades || [];
+      var fresh = trades.filter(function (t) { return !tapeSeen[t.sig] && t.at >= tapeSince - 60000; }).reverse();
+      trades.forEach(function (t) { tapeSeen[t.sig] = 1; });
+      fresh.forEach(function (t) { pulse(t.side === 'sell' ? 'sell' : t.sol >= 5 ? 'whale' : 'buy'); });
       if (!tapeOn || running || (window.MF_APPS && window.MF_APPS.isOpen()) || !$('grant').hidden) return;
-      fresh.slice(-6).forEach(function (t) {
-        var tag = t.dev ? '  DEV' : t.sol >= 5 ? '  \u25C6 whale' : '';
-        out('>> intercepted  ' + pad(t.side === 'buy' ? 'BUY' : 'SELL', 5) + pad(window.MF_LIVE.fmt.solAmt(t.sol) + ' SOL', 12) + t.wallet + tag, t.dev ? 'r' : t.side === 'buy' ? 'h' : 'w');
-      });
+      fresh.slice(-6).forEach(function (t) { if (t.sol >= 5 && t.side === 'buy') flicker(); packetLine(t, false); });
     });
   }
-  window.addEventListener('load', hookTape);
+  window.addEventListener('load', hookLive);
 
   /* ---------- commands ---------- */
   var history = [], hi = 0;
   var COMMANDS = {
     help: function () {
-      out('commands:', 'h');
-      [['run', 'run the breach again'], ['ca', 'print the contract address'], ['whoami', 'who you are on this box'], ['ls', 'list files'],
-       ['status', 'link and register status'], ['about', 'what this page is'], ['clear', 'clear the screen']].forEach(function (c) { out('  ' + pad(c[0], 10) + c[1], 'd'); });
+      out('breach:', 'h');
+      [['status', 'where the breach stands'], ['logs', 'what we have recovered from MF-7'], ['whoami', 'your operator number'], ['ca', 'the contract address'],
+       ['price', 'price, market cap, curve'], ['scan', 'safety scan of the coin'], ['tape on|off', 'live packets and traces in this log'], ['run', 'rejoin from the top']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
       out('programs:', 'h');
-      out('coin:', 'h');
-      [['price', 'price, market cap and bonding curve'], ['scan', 'safety scan of the coin'], ['tape on|off', 'print live buys and sells here']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
-      [['live', 'the live coin view'], ['hands', 'diamond hands'], ['crack', 'crack a wallet\'s password'], ['mine', 'mine a block with real SHA-256'], ['snipe', 'snipe the mempool (arcade)'], ['curve', 'curve lab'], ['keyspace', 'how big 2^256 is'], ['scores', 'leaderboards and badges']].forEach(function (c) { out('  ' + pad(c[0], 10) + c[1], 'd'); });
-      out('Esc skips the animation or closes a program.', 'd');
+      [['live', 'breach status'], ['hands', 'hold the connection'], ['crack', 'crack a firewall'], ['snipe', 'intercept packets'], ['mine', 'compute a block'], ['scores', 'operators and badges']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
+      out('also: about, clear, ls. Esc skips the run or closes a program.', 'd');
     },
     run: function () { if (running) out('already running. Esc to skip.', 'w'); else run(); },
-    hack: function () { COMMANDS.run(); },
+    status: function () {
+      var b = D && D.breach;
+      out(stageLine(b), 'h');
+      if (b && b.stage !== 'idle') NAMES.slice(1).forEach(function (n, i) { out('  ' + pad(n, 24) + (i + 1 <= b.level ? 'breached' : i + 1 === b.level + 1 ? 'next, at ' + (b.next ? b.next.need : '') : 'sealed'), i + 1 <= b.level ? 'ok' : 'd'); });
+    },
+    logs: function () { if (window.MF_APPS) window.MF_APPS.open('logs'); },
+    whoami: function () { out(op ? 'operator #' + fmt(op) + '. one node in the botnet.' : 'an operator without a number yet. type run.'); },
     ca: function () {
-      if (!coin) { out('no payload staged yet.', 'w'); return; }
+      if (!coin) { out('op-0 has not opened the botnet yet. no contract address.', 'w'); return; }
       out((coin.symbol ? '$' + coin.symbol + '  ' : '') + coin.mint, 'h');
     },
-    whoami: function () { out('root'); },
-    ls: function () { out('drwx------  ledger/\n-rw-------  keys.enc\n-rw-r--r--  README\n-rwxr-xr-x  shor_kit', 'd'); },
-    cat: function (a) {
-      if (/readme/i.test(a)) COMMANDS.about();
-      else if (/keys/i.test(a)) out('keys.enc: ' + hex(48) + '…', 'd');
-      else out('cat: ' + (a || '') + ': no such file', 'r');
-    },
-    status: function () {
-      out('link: ' + $('linktxt').textContent + '   qubits: ' + Math.round(allocated) + '/1440   key bits: ' + locked * 4 + '/256', 'd');
-    },
-    about: function () {
-      out('README', 'h');
-      out('MF/OS is a fictional system and this is a scripted animation.', 'd');
-    },
     scan: function () {
-      var d = window.MF_LIVE && window.MF_LIVE.data();
+      var d = D;
       if (!d || !d.coin) { out('no coin to scan yet.', 'w'); return; }
       if (!d.safety) { out('chain not read yet. try again in a few seconds.', 'w'); return; }
       var s = d.safety, rows = [
@@ -319,23 +329,32 @@
         ['top 10 wallets hold', s.top10Pct == null ? null : [s.top10Pct.toFixed(1) + '%', s.top10Pct > 40 ? 'r' : s.top10Pct > 25 ? 'w' : 'ok']]
       ];
       out('$ scan ' + d.coin.mint, 'h');
-      rows.forEach(function (r, i) { setTimeout(function () { var v = r[1]; out('  ' + pad(r[0], 22) + (v ? v[0] : 'not available'), v ? (v[1] === 'ok' ? 'ok' : v[1]) : 'd'); }, 260 * (i + 1)); });
+      rows.forEach(function (r, i) { setTimeout(function () { var v = r[1]; out('  ' + pad(r[0], 22) + (v ? v[0] : 'not available'), v ? v[1] : 'd'); }, 260 * (i + 1)); });
       if (window.MF_APPS) setTimeout(function () { window.MF_APPS.badge('scanner'); }, 1300);
     },
     price: function () {
-      var d = window.MF_LIVE && window.MF_LIVE.data(), f = window.MF_LIVE && window.MF_LIVE.fmt;
-      if (!d || !d.coin) { out('no coin yet.', 'w'); return; }
+      var d = D, f = window.MF_LIVE && window.MF_LIVE.fmt;
+      if (!d || !d.coin || !f) { out('no coin yet.', 'w'); return; }
       out((d.coin.symbol ? '$' + d.coin.symbol + '  ' : '') + f.priceOf(d) + '   mc ' + f.mcapOf(d), 'h');
       if (d.curve) out('  curve ' + f.bar(d.curve.progress, narrow ? 14 : 24) + ' ' + d.curve.progress.toFixed(1) + '%' + (d.curve.complete ? '  graduated' : ''), 'd');
     },
-    tape: function (a) {
-      tapeOn = !/off/i.test(a || '');
-      out('trade tape ' + (tapeOn ? 'on. new buys and sells print here.' : 'off.'), 'd');
+    tape: function (a) { tapeOn = !/off/i.test(a || ''); out('live wire ' + (tapeOn ? 'on. packets and traces print here.' : 'off.'), 'd'); },
+    about: function () {
+      out('README', 'h');
+      out('MF-7 is fiction: a story that moves with the coin\u2019s real numbers. Firewalls fall as the bonding curve fills, the core opens at graduation, and vaults open with market cap. Packets are real buys and traces are real sells. The coin is a meme with no utility and no promises.', 'd');
     },
-    sudo: function () { out('already root.', 'd'); },
+    ls: function () { out('drwx------  core/\n-rw-------  GENESIS.0      (encrypted)\ndrwxr-xr-x  logs/\n-rw-r--r--  README', 'd'); },
+    cat: function (a) {
+      var open = D && D.breach && D.breach.level >= 5;
+      if (/readme/i.test(a)) COMMANDS.about();
+      else if (/genesis/i.test(a)) out(open ? 'decrypted. see logs.' : 'GENESIS.0: encrypted. the core opens at graduation.', open ? 'h' : 'w');
+      else if (/logs/i.test(a)) COMMANDS.logs();
+      else out('cat: ' + (a || '') + ': no such file', 'r');
+    },
+    sudo: function () { out('MF-7 does not recognise sudo. it predates it.', 'w'); },
     clear: function () { log.textContent = ''; },
-    apps: function () { COMMANDS.help(); },
-    exit: function () { out('connection held open.', 'd'); },
+    exit: function () { out('connection held open. MF-7 is still running.', 'd'); },
+    apps: function () { COMMANDS.help(); }
   };
   $('prompt').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -352,19 +371,9 @@
     if (e.key === 'ArrowUp' && hi > 0) { hi--; this.value = history[hi]; e.preventDefault(); }
     else if (e.key === 'ArrowDown') { hi = Math.min(history.length, hi + 1); this.value = history[hi] || ''; e.preventDefault(); }
   });
-  // Clicking anywhere on the terminal focuses the prompt, as on a real tty.
   log.addEventListener('mouseup', function () { if (!window.getSelection().toString()) $('cmd').focus(); });
 
-  fetch('/api/state').then(function (r) { return r.json(); }).then(function (j) {
-    cluster = j.cluster; venue = j.venue;
-    if (j.coin && j.coin.mint) {
-      coin = j.coin;
-      var pb = $('payload'); pb.textContent = coin.symbol ? '$' + coin.symbol : 'payload'; pb.hidden = false;
-      pb.addEventListener('click', grant);
-    }
-  }).catch(function () {});
-
-  reset();
+  drawWalls(null); layDots(0);
   requestAnimationFrame(frame);
   run();
 })();

@@ -135,6 +135,19 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   const board = await (await fetch(base + '/api/scores')).json();
   check('the board lists names in order', board.snipe.map((e) => e.name).join() === 'trinity,neo' && Array.isArray(board.crack));
 
+  // MF-7: logs open with the breach level and stay open; sealed logs never carry their text.
+  const logs0 = await (await fetch(base + '/api/logs')).json();
+  check('only the intro log is open at level 0', logs0.level === 0 && !!logs0.logs[0].text && logs0.logs.slice(1).every((l) => !l.open && l.text === undefined && !!l.need));
+  process.env.BREACH_LEVEL = '3';
+  const logs3 = await (await fetch(base + '/api/logs')).json();
+  check('levels open up to the breach level', logs3.level === 3 && logs3.logs[3].text.includes('FIREWALL 3') && logs3.logs[4].text === undefined);
+  delete process.env.BREACH_LEVEL;
+  check('an open level stays open', (await (await fetch(base + '/api/logs')).json()).level === 3);
+  const lvb = await (await fetch(base + '/api/live')).json();
+  check('the live feed carries the breach', lvb.breach && lvb.breach.level === 3 && lvb.breach.next && lvb.breach.next.id === 4);
+  const o1 = (await post('/api/operator', {}, { admin: false })).json.n, o2 = (await post('/api/operator', {}, { admin: false })).json.n;
+  check('operator numbers count up', o1 >= 1 && o2 === o1 + 1);
+
   // Share pages and preview images.
   check('a hands score posts', (await sc({ game: 'hands', name: 'neo', score: 1240 })).json.rank === 1);
   const sp = await fetch(base + '/s/hands/1240/neo', { redirect: 'manual' }), sph = await sp.text();
@@ -142,7 +155,7 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   const img = await fetch(base + '/og/hands/1240/neo.png');
   check('the share image is a PNG', img.status === 200 && img.headers.get('content-type') === 'image/png' && Buffer.from(await img.arrayBuffer()).subarray(1, 4).toString() === 'PNG');
   check('an out-of-range share is refused', (await fetch(base + '/og/hands/999999/neo.png')).status === 404 && (await fetch(base + '/s/chess/5/neo', { redirect: 'manual' })).status === 302);
-  check('a bad name in a share becomes anon', (await (await fetch(base + '/s/crack/500/a')).text()).includes('anon cracked a wallet'));
+  check('a bad name in a share becomes anon', (await (await fetch(base + '/s/crack/500/a')).text()).includes('anon cracked a firewall'));
   check('the site preview image is a PNG', (await fetch(base + '/og.png')).headers.get('content-type') === 'image/png');
   const home = await (await fetch(base + '/')).text();
   check('the home page has absolute preview tags', home.includes('content="' + base + '/og.png"') && !home.includes('%ORIGIN%'));

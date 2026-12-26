@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>%TITLE%</title>
-<meta name="description" content="Break into the mainframe. Crack wallets, mine blocks, snipe the mempool, hold with diamond hands.">
+<meta name="description" content="MF-7 has been running one job since 1979. Nobody knows what it is. Join the botnet and help break it open.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="%TITLE%">
-<meta property="og:description" content="Break into the mainframe. Crack wallets, mine blocks, snipe the mempool, hold with diamond hands.">
+<meta property="og:description" content="MF-7 has been running one job since 1979. Nobody knows what it is. Join the botnet and help break it open.">
 <meta property="og:image" content="%ORIGIN%/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -22,21 +22,20 @@
 <body>
 <div class="crt" id="crt">
   <header class="bar">
-    <span class="host">mf-7.ledger.core <span class="dim">tty3</span></span>
-    <button type="button" class="tick" id="tick" hidden title="Open the live coin"></button>
+    <span class="host">mf-7.ledger.core <span class="dim">breach console</span></span>
+    <button type="button" class="tick" id="tick" hidden title="Open breach status"></button>
     <span class="clock" id="clock">00:00:00</span>
     <span class="link" id="link"><i></i><span id="linktxt">offline</span></span>
     <span class="tag">fiction</span>
   </header>
   <nav class="dock" aria-label="Programs">
-    <button type="button" data-app="live" id="livebtn" hidden title="Real numbers for the coin">live coin</button>
-    <button type="button" data-app="hands" title="Hold through the dumps, sell before the rug">diamond hands</button>
-    <button type="button" data-app="crack" title="Hack a wallet's password from a memory dump">crack a wallet</button>
-    <button type="button" data-app="mine" title="Real SHA-256 proof-of-work in your browser">mine a block</button>
-    <button type="button" data-app="snipe" title="Arcade: grab whale transactions before they confirm">snipe the mempool</button>
-    <button type="button" data-app="curve" title="Click around the curve Bitcoin uses">curve lab</button>
-    <button type="button" data-app="keyspace" title="How big 2^256 really is">keyspace</button>
-    <button type="button" data-app="scores" title="Leaderboards and badges">scores</button>
+    <button type="button" data-app="live" id="livebtn" title="The breach, from the coin's real numbers">breach status</button>
+    <button type="button" data-app="logs" id="logsbtn" title="What the botnet has recovered from MF-7">logs</button>
+    <button type="button" data-app="hands" title="Stay connected as long as you dare">hold the connection</button>
+    <button type="button" data-app="crack" title="Find the password in a memory dump">crack a firewall</button>
+    <button type="button" data-app="snipe" title="Grab big packets before they reach the core">intercept packets</button>
+    <button type="button" data-app="mine" title="Real SHA-256 proof-of-work in your browser">compute a block</button>
+    <button type="button" data-app="scores" title="Leaderboards and badges">operators</button>
     <button type="button" class="pay" id="payload" hidden>payload</button>
   </nav>
 
@@ -50,20 +49,19 @@
     </section>
 
     <aside class="rack" aria-label="Instruments">
-      <section class="inst curve">
-        <h2>E: y² = x³ + 7 over F<sub>97</sub></h2>
-        <canvas id="curve" width="420" height="420"></canvas>
-        <p class="read"><span id="kval">k = 0</span><span id="pt">P = O</span></p>
+      <section class="inst cipher">
+        <h2>MF-7 cipher</h2>
+        <canvas id="cipher" width="420" height="210"></canvas>
+        <p class="read"><span id="ciphpct">0% broken</span><span id="ciphnext">–</span></p>
       </section>
-      <section class="inst qreg">
-        <h2>Logical qubit register</h2>
-        <canvas id="qubits" width="420" height="120"></canvas>
-        <p class="read"><span id="qalloc">0 / 1440 allocated</span><span id="coh">fidelity –</span></p>
+      <section class="inst walls">
+        <h2>Firewalls</h2>
+        <ol class="fw" id="fw"></ol>
       </section>
-      <section class="inst keyx">
-        <h2>Private key recovery</h2>
-        <div class="key" id="key" aria-label="Private key"></div>
-        <p class="read"><span id="kbits">0 / 256 bits</span><span id="target">target –</span></p>
+      <section class="inst botnet">
+        <h2>Botnet</h2>
+        <canvas id="botnet" width="420" height="200"></canvas>
+        <p class="read"><span id="nodes">– nodes</span><span id="pkts">0 packets / min</span></p>
       </section>
     </aside>
 
@@ -75,14 +73,16 @@
 
   <div class="grant" id="grant" hidden>
     <div class="grant-in">
-      <p class="big" id="grantbig">Access granted</p>
+      <p class="big" id="grantbig">Node online</p>
       <p class="sub" id="grantsub"></p>
+      <p class="op" id="grantop"></p>
       <div class="ca" id="ca" hidden>
         <span class="sym" id="sym"></span>
         <code id="catext"></code>
-        <div class="acts"><button type="button" id="copy">Copy CA</button><a id="trade" target="_blank" rel="noopener" hidden>Open chart</a><button type="button" id="again" class="ghost">Run it again</button></div>
+        <div class="acts"><button type="button" id="copy">Copy CA</button><a id="trade" target="_blank" rel="noopener" hidden>Add your compute</a></div>
       </div>
-      <button type="button" id="close" class="ghost" hidden>Back to terminal</button>
+      <div class="acts"><button type="button" id="readlogs" class="ghost">Read the logs</button><button type="button" id="close" class="ghost" hidden>Back to terminal</button></div>
+      <p class="fic">MF-7 is fiction. The coin is a meme with no utility.</p>
     </div>
   </div>
 

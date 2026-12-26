@@ -1,8 +1,21 @@
-# Matrix
+# MF-7
 
-A terminal at `/`: a scripted "breach" of a mainframe that walks a toy elliptic curve, fills a qubit register and resolves a fake private key, then ends on your coin's contract address. It is a scripted animation; a small "fiction" tag sits in the status bar.
+A meme coin with a story. MF-7 is a fictional mainframe that has been running one job since 1979. Visitors join the botnet, and the coin's real on-chain activity drives the breach:
 
-Behind `/admin`, locked with `ADMIN_TOKEN`, is the TrumpPad launcher: launch a coin on **Raydium LaunchLab** or **pump.fun** from your own wallet, list and remove coins, claim creator fees, set up a LaunchLab platform account.
+| On-chain (real) | In the story |
+|---|---|
+| Bonding curve % | Cipher decryption % |
+| A buy | A packet: compute injected |
+| A sell | A trace: node disconnected |
+| Curve at 20 / 40 / 60 / 80% | Firewalls 1 to 4 fall |
+| Graduation | The core is breached |
+| $250K / $1M / $5M / $25M market cap | Vaults 1 to 4 open |
+
+Each level opens a log (`lore.js`). The server only sends a log's text once its level is reached, so nobody can read ahead in the page source. The highest level reached is saved in `DATA_DIR/breach-<network>.json`, so logs stay open if the price falls back. `BREACH_LEVEL` (0 to 9) opens levels by hand for previews; it never closes one.
+
+Behind `/admin`, locked with `ADMIN_TOKEN`, is the launcher: launch the coin on **Raydium LaunchLab** or **pump.fun** from your own wallet. The newest coin launched there (or `TOKEN_CA`) drives the breach.
+
+MF-7, HALCYON and op-0 are fiction, and the site says so in the `about` command, the logs and the end screen. Keep it that way: the coin is a meme with no utility.
 
 ## Run
 
@@ -28,7 +41,8 @@ Behind `/admin`, locked with `ADMIN_TOKEN`, is the TrumpPad launcher: launch a c
 | `RPC_URL` | private mainnet RPC, kept on the server and reached only by the admin |
 | `DEVNET_RPC_URL` | private devnet RPC (optional; the public one limits sending) |
 | `PUBLIC_URL` | the site's https address, written into coin metadata |
-| `TOKEN_CA`, `TOKEN_SYMBOL` | the coin the terminal ends on. If unset, it shows the newest coin launched from `/admin` |
+| `TOKEN_CA`, `TOKEN_SYMBOL` | the coin that drives the breach. If unset, the newest coin launched from `/admin` |
+| `BREACH_LEVEL` | opens story levels by hand, 0 to 9 (previews and tests) |
 | `PLATFORM_ID` | your LaunchLab platform account (create it on `/admin` under Fees) |
 | `PLATFORM_WALLET` | receives the platform share of pump.fun creator fees; defaults to `C8BdBLW1GdnCR86nSpcfRMbshvHqwKq9qSTTdSn71AeV` |
 | `PUMP_PLATFORM_BPS` | that share in basis points, default 100 (1% of creator fees), at most 1000 |
@@ -62,20 +76,20 @@ Every game result has **Share on X** and **Copy link**. The link (`/s/<game>/<sc
 
 ## The dock
 
-Under the status bar, open from a button or by typing the name in the terminal. Code: `public/programs.js`.
+Under the status bar, next to `breach status` and `logs`, open from a button or by typing the name in the terminal. Code: `public/programs.js`.
 
 | Program | What it is |
 |---|---|
-| diamond hands | Press and hold to stay in; let go to sell. The chart fakes dumps to shake you out, and the rug comes at a random point (a 3% house edge, like a crash game). Best exit goes on the board. |
-| crack a wallet | A memory-dump password hack. Click a word to guess; a wrong guess shows how many letters are in the right place. Bracket pairs like `(..)` remove a wrong word or give attempts back. Three difficulties. |
-| mine a block | Real SHA-256 proof-of-work in a Web Worker (`public/miner-worker.js`), checked against the browser's own SHA-256. Each block links to the last one, so players build their own chain (kept in the browser). |
-| snipe the mempool | A 45-second arcade game: click whale transactions before they reach the next block and skip the red honeypots. |
-| curve lab | Real point addition and multiplication on y² = x³ + 7 over a small field, with the working shown, plus a find-k discrete log puzzle. |
-| keyspace | How long guessing a 256-bit key would take, with a slider for guesses per second. |
-| scores | The shared top ten for diamond hands, crack and snipe, and the player's badges (kept in their browser). |
+| hold the connection | Press and hold to stay connected to MF-7; let go to bank your data. Fake trace scares try to shake you out, and the real trace comes at a random point (a 3% house edge, like a crash game). |
+| crack a firewall | A memory-dump password hack. Click a word to guess; a wrong guess shows how many letters are in the right place. Bracket pairs like `(..)` remove a wrong word or give attempts back. Three difficulties. |
+| compute a block | Real SHA-256 proof-of-work in a Web Worker (`public/miner-worker.js`), checked against the browser's own SHA-256. Each block links to the last one, so players build their own chain (kept in the browser). |
+| intercept packets | A 45-second arcade game: grab big packets before they reach the MF-7 core and skip the red trace packets. |
+| curve lab (terminal only: `curve`) | Real point addition and multiplication on y² = x³ + 7 over a small field, with the working shown, plus a find-k discrete log puzzle. |
+| keyspace (terminal only: `keyspace`) | How long guessing a 256-bit key would take, with a slider for guesses per second. |
+| operators | The shared top ten for diamond hands, crack and snipe, and the player's badges (kept in their browser). |
 
 Scores are kept in `DATA_DIR/scores.json` (the `/data` volume on Railway). They are sent by the browser, so they are for fun, not proof: each address can post 40 an hour, handles are 2 to 12 letters, digits, `-` or `_`, and impossible scores are refused.
 
 ## The terminal
 
-`public/matrix.js` is the whole show. Commands: `help`, `run`, `ca`, `whoami`, `ls`, `cat`, `status`, `about`, `clear`, and each program's name (`crack`, `mine`, `snipe`, `curve`, `keyspace`, `scores`). Esc skips the animation or closes a program. Every address, key, IP and qubit count is random or made up, and the curve is y² = x³ + 7 over F₉₇.
+`public/matrix.js`: the opening run (the visitor's node joins the botnet and gets an operator number, then the real breach state syncs in), the cipher, firewall and botnet panels, and the live wire, where real buys print as packets and sells as traces. Commands: `help`, `status`, `logs`, `whoami`, `ca`, `price`, `scan`, `tape on|off`, `run`, `about`, `ls`, `cat`, `clear`, and each program's name. Esc skips the run or closes a program.

@@ -79,16 +79,17 @@ function render(lines) {
 // The site's default preview, and one per shared score.
 function chrome(host, symbol) {
   return [
-    { text: 'mf-7.ledger.core  tty3', size: 40, color: 'ph', x: 48, y: 38 },
+    { text: 'mf-7.ledger.core  breach console', size: 40, color: 'ph', x: 48, y: 38 },
     { text: host, size: 40, color: 'dim', x: 48, y: H - 76 },
     { text: symbol ? '$' + symbol : '', size: 40, color: 'hot', x: 48, y: H - 76, align: 'right' },
   ];
 }
-function siteCard({ host, symbol, mint }) {
+function siteCard({ host, symbol, mint, status }) {
   const l = chrome(host, '');
-  l.push({ text: 'ACCESS GRANTED', size: fit('ACCESS GRANTED', [224, 112], W - 120), color: 'hot', y: 150, align: 'center' });
-  if (symbol) l.push({ text: '$' + symbol, size: 112, color: 'ph', y: 368, align: 'center' });
-  if (mint) l.push({ text: mint, size: fit(mint, [40], W - 120), color: 'dim', y: H - 76, x: 48, align: 'right' });
+  l.push({ text: 'MF-7', size: 224, color: 'hot', y: 118, align: 'center' });
+  const sub = status || 'JOIN THE BOTNET';
+  l.push({ text: sub, size: fit(sub, [112, 80], W - 120), color: 'ph', y: 330, align: 'center' });
+  if (symbol) l.push({ text: '$' + symbol, size: 40, color: 'hot', y: H - 76, x: 48, align: 'right' });
   return render(l);
 }
 function scoreCard({ host, symbol, big, line }) {

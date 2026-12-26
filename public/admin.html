@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<title>Admin · MF/OS</title>
+<title>Admin · MF-7</title>
 <meta name="theme-color" content="#010d05">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/matrix.css">
@@ -34,12 +34,12 @@
         </div>
         <p class="d" id="vfee"></p>
         <div class="grid2">
-          <label>Coin name<input type="text" id="nm" maxlength="32" placeholder="Quantum Breach"></label>
-          <label>Ticker<input type="text" id="tk" maxlength="10" placeholder="BREACH"></label>
+          <label>Coin name<input type="text" id="nm" maxlength="32" placeholder="MF-7"></label>
+          <label>Ticker<input type="text" id="tk" maxlength="10" placeholder="MF7"></label>
           <label>Image<input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif"></label>
           <label>First buy (SOL)<input type="text" id="buy" value="0.1" inputmode="decimal"><small id="buyhint"></small></label>
-          <label class="wide">Description<textarea id="ds" maxlength="500" rows="3"></textarea></label>
-          <label>X / Twitter<input type="text" id="tw" maxlength="120" placeholder="@yourcoin"></label>
+          <label class="wide">Description<textarea id="ds" maxlength="500" rows="3" placeholder="MF-7 has been running one job since 1979. Every holder is a node. Every buy is compute. Fiction; a meme with no utility."></textarea></label>
+          <label>X / Twitter<input type="text" id="tw" maxlength="120" placeholder="@mf7botnet"></label>
           <label>Website<input type="text" id="ws" maxlength="120" placeholder="https://"></label>
         </div>
         <div class="row"><span class="thumb" id="thumb" aria-hidden="true"></span><button type="button" id="rev">Review launch</button><button type="button" class="ghost" id="air" hidden>Get 1 devnet SOL</button></div>
@@ -54,7 +54,7 @@
 
       <section class="panel">
         <h2>Coins and sessions</h2>
-        <p class="d">The newest coin is the one the terminal shows at the end, unless <code>TOKEN_CA</code> is set. Showing now: <code id="showing">–</code></p>
+        <p class="d">The newest coin drives the MF-7 breach, unless <code>TOKEN_CA</code> is set. Preview story levels with <code>BREACH_LEVEL</code> (0 to 9). Showing now: <code id="showing">–</code></p>
         <div id="list"></div>
         <details><summary>List a coin that launched but was not listed</summary>
           <p class="d">The server reads the launch transaction from the chain before it saves anything.</p>
