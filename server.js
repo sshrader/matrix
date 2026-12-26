@@ -356,6 +356,29 @@ function cleanWebsite(v) {
 }
 
 // Step 2: the coin's image and details, hosted here as its metadata.
+// Pinata (IPFS). With PINATA_JWT set, the coin image and its metadata JSON are pinned as public IPFS files,
+// so the on-chain link never depends on this server. Without it they are kept in DATA_DIR and served from here.
+const pinataJwt = () => env('PINATA_JWT');
+function ipfsBase() {
+  const g = env('PINATA_GATEWAY').replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+  return /^[a-z0-9-]+(\.[a-z0-9-]+)+$/i.test(g) ? 'https://' + g + '/ipfs/' : 'https://ipfs.io/ipfs/';
+}
+async function pin(buf, name, type) {
+  const fd = new FormData();
+  fd.append('network', 'public'); // Pinata's default is private, which wallets and launchpads cannot read.
+  fd.append('name', name);
+  fd.append('file', new Blob([buf], { type }), name);
+  let r, j = {};
+  try {
+    r = await fetch(env('PINATA_UPLOAD_URL') || 'https://uploads.pinata.cloud/v3/files', { method: 'POST', headers: { Authorization: 'Bearer ' + pinataJwt() }, body: fd, signal: AbortSignal.timeout(30000) });
+    j = await r.json().catch(() => ({}));
+  } catch (e) { throw new Error('Pinata did not answer (' + e.message + ').'); }
+  if (r.status === 401 || r.status === 403) throw new Error('Pinata refused the key. Check PINATA_JWT and that it can write files.');
+  const cid = j && j.data && j.data.cid;
+  if (!r.ok || typeof cid !== 'string' || !/^[A-Za-z0-9]{40,100}$/.test(cid)) throw new Error('Pinata answered ' + r.status + ' without a file id.');
+  return cid;
+}
+
 async function createMetadata(req, res) {
   const a = authHold(req, res); if (!a) return;
   const input = await jsonBody(req, res, 1.8 * 1024 * 1024); if (!input) return;
@@ -373,16 +396,24 @@ async function createMetadata(req, res) {
   const website = cleanWebsite(input.website);
   if (website === null) return send(res, 400, { error: 'Website must be a link starting with https://.' });
   if (Object.keys(a.hold.pending || {}).length) return send(res, 409, { error: 'One coin per launch.' });
-  const id = crypto.randomBytes(8).toString('hex'), base = baseUrl(req);
-  fs.writeFileSync(path.join(IMG_DIR, id + '.png'), logo);
+  const id = crypto.randomBytes(8).toString('hex'), base = baseUrl(req), ipfs = !!pinataJwt();
+  fs.writeFileSync(path.join(IMG_DIR, id + '.png'), logo); // kept here too, for the admin preview
   const doc = { name, symbol, description, image: base + '/images/' + id + '.png', external_url: base };
   if (twitter) doc.twitter = twitter;
   if (website) doc.website = website;
+  let uri = base + '/metadata/' + id + '.json';
+  if (ipfs) {
+    try {
+      doc.image = ipfsBase() + await pin(logo, symbol + '.png', 'image/png');
+      const json = Buffer.from(JSON.stringify(doc, null, 2));
+      uri = ipfsBase() + await pin(json, symbol + '.json', 'application/json');
+    } catch (e) { return send(res, 502, { error: 'Could not store the coin on IPFS: ' + e.message }); }
+  }
   fs.writeFileSync(path.join(META_DIR, id + '.json'), JSON.stringify(doc, null, 2));
-  a.hold.pending = { [id]: { name, symbol, uri: base + '/metadata/' + id + '.json', img: '/images/' + id + '.png' } };
+  a.hold.pending = { [id]: { name, symbol, uri, img: '/images/' + id + '.png' } };
   a.hold.until = Date.now() + HOLD_TTL;
   saveBook(a.c, a.d);
-  send(res, 201, { id, uri: a.hold.pending[id].uri, image: doc.image });
+  send(res, 201, { id, uri, image: doc.image, ipfs });
 }
 
 // Reads a launch transaction from the chain: the configured node first, then the public one.

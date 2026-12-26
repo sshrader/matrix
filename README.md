@@ -46,6 +46,8 @@ MF-7, HALCYON and op-0 are fiction, and the site says so in the `about` command,
 | `PLATFORM_ID` | your LaunchLab platform account (create it on `/admin` under Fees) |
 | `PLATFORM_WALLET` | receives the platform share of pump.fun creator fees; defaults to `C8BdBLW1GdnCR86nSpcfRMbshvHqwKq9qSTTdSn71AeV` |
 | `PUMP_PLATFORM_BPS` | that share in basis points, default 100 (1% of creator fees), at most 1000 |
+| `PINATA_JWT` | a Pinata API key (JWT) that can write files. When set, the coin image and metadata are pinned as **public** IPFS files and the coin's on-chain link points there, so it never depends on this server. Unset: kept in `DATA_DIR` and served from here |
+| `PINATA_GATEWAY` | optional IPFS host for those links, e.g. `yourname.mypinata.cloud`. Default `ipfs.io` |
 | `DATA_DIR` | where data is kept (`/data` if present) |
 
 ## How a launch works

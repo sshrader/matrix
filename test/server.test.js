@@ -125,6 +125,37 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
 
   check('a coin can be taken off the list', (await post('/api/admin/remove', { id: rows[0].id })).status === 200 && (await pub()).coin.mint === la.mint);
 
+  // Pinata: with PINATA_JWT the image and metadata are pinned as public IPFS files and the coin's uri points there.
+  const pins = [];
+  let pinFail = false;
+  const pinata = http.createServer(async (rq, rs) => {
+    const body = await new Response(rq, { headers: { 'content-type': rq.headers['content-type'] } }).formData().catch(() => null);
+    pins.push({ auth: rq.headers.authorization, network: body && body.get('network'), size: body && body.get('file') ? body.get('file').size : 0 });
+    rs.setHeader('Content-Type', 'application/json');
+    if (pinFail) { rs.statusCode = 403; return rs.end('{"error":"no"}'); }
+    rs.end(JSON.stringify({ data: { cid: 'bafkrei' + String(pins.length).padStart(52, 'a') } }));
+  }).listen(0);
+  await new Promise((ok) => pinata.once('listening', ok));
+  process.env.PINATA_JWT = 'test-jwt'; process.env.PINATA_UPLOAD_URL = 'http://127.0.0.1:' + pinata.address().port + '/v3/files';
+  const newSession = async () => { const c = (await post('/api/admin/challenge', { wallet: me.address })).json; return (await post('/api/admin/reserve', { wallet: me.address, nonce: c.nonce, signature: me.sign(c.message) })).json.token; };
+  const s3 = await newSession();
+  const ip = await post('/api/admin/metadata', { logo, name: 'Pinned', symbol: 'PIN' }, { session: s3 });
+  check('with PINATA_JWT the metadata uri is on IPFS', ip.status === 201 && ip.json.ipfs === true && ip.json.uri === 'https://ipfs.io/ipfs/bafkrei' + '2'.padStart(52, 'a'), JSON.stringify(ip.json));
+  check('the image is pinned first and named in the metadata', ip.json.image === 'https://ipfs.io/ipfs/bafkrei' + '1'.padStart(52, 'a'));
+  check('pins are public and sent with the key', pins.length === 2 && pins.every((x) => x.network === 'public' && x.auth === 'Bearer test-jwt' && x.size > 50));
+  await post('/api/admin/release', {}, { session: s3 });
+  process.env.PINATA_GATEWAY = 'https://mf7.mypinata.cloud/';
+  const s4 = await newSession();
+  const gw = await post('/api/admin/metadata', { logo, name: 'Gate', symbol: 'GATE' }, { session: s4 });
+  check('PINATA_GATEWAY sets the IPFS host', gw.json.uri.startsWith('https://mf7.mypinata.cloud/ipfs/'), JSON.stringify(gw.json));
+  await post('/api/admin/release', {}, { session: s4 });
+  pinFail = true;
+  const s5 = await newSession();
+  const bad = await post('/api/admin/metadata', { logo, name: 'Fail', symbol: 'FAIL' }, { session: s5 });
+  check('a refused Pinata key stops the launch with a clear error', bad.status === 502 && /PINATA_JWT/.test(bad.json.error), JSON.stringify(bad.json));
+  await post('/api/admin/release', {}, { session: s5 });
+  delete process.env.PINATA_JWT; delete process.env.PINATA_UPLOAD_URL; delete process.env.PINATA_GATEWAY; pinata.close();
+
   // Leaderboard.
   const sc = async (body) => post('/api/scores', body, { admin: false });
   check('a good score is posted', (await sc({ game: 'snipe', name: 'neo', score: 1200 })).json.rank === 1);

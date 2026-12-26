@@ -208,7 +208,7 @@ export async function createPlatform({ cluster, programId, wallet, user, web, im
     // At graduation 90% of the pool's liquidity is burned and 10% is locked for the platform.
     migrateCpLockNftScale: { platformScale: new BN(100000), creatorScale: new BN(0), burnScale: new BN(900000) },
     feeRate: new BN(Math.round(feeBps * 100)), creatorFeeRate: new BN(Math.round(creatorFeeBps * 100)),
-    name: 'Matrix', web, img, txVersion: TxVersion.LEGACY
+    name: 'MF-7', web, img, txVersion: TxVersion.LEGACY
   });
   await signAndSend(step, conn, cfg, wallet, userKey, transaction, 'platform setup');
   return platformId.toBase58();

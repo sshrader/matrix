@@ -198,7 +198,7 @@
       var s2 = step('Details for $' + sym());
       var md = await post('/api/admin/metadata', { logo: logo, name: $('nm').value.trim(), symbol: sym(), description: $('ds').value.trim(), twitter: $('tw').value.trim(), website: $('ws').value.trim() }, session);
       if (!md.ok) { s2('err', md.json.error || 'server replied ' + md.status); return; }
-      s2('ok', 'image and metadata saved');
+      s2('ok', md.json.ipfs ? 'image and metadata pinned to IPFS' : 'image and metadata saved on this server');
       var coins = [{ id: md.json.id, name: $('nm').value.trim(), symbol: sym(), uri: md.json.uri, buySol: +buy() }];
       var results = await window.MatrixLaunch.launchBatch({ venue: where, platform: st.pump, cluster: st.cluster, wallet: p, user: pubkey, programId: st.program, platformId: st.platformId, coins: coins }, step);
       sent = results.some(function (r) { return r.ok || r.unknown; });
