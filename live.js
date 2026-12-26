@@ -102,7 +102,7 @@ function makeFeed({ rpc, cluster, rpcUrl, solUsd, fetchJson }) {
         : 'https://jup.ag/swap/SOL-' + F.mint;
     return {
       ok: true, cluster: cluster(), coin: { mint: F.mint, symbol: F.coin.symbol || '', name: F.coin.name || '' }, venue,
-      links: { trade, chart: m && m.url ? m.url : 'https://dexscreener.com/solana/' + F.mint },
+      links: { trade, chart: m && m.url ? m.url : 'https://dexscreener.com/solana/' + F.mint, gmgn: 'https://gmgn.ai/sol/token/' + F.mint },
       price: { usd: priceUsd, sol: priceSol }, mcapUsd, mcapSol: pool && pool.marketCapSol != null ? pool.marketCapSol : null, liquidityUsd: m ? m.liquidityUsd : null, volume24hUsd: m ? m.volume24hUsd : null, change24h: m ? m.change24h : null,
       curve: pool ? { progress: pool.progress, raisedSol: pool.raisedSol, targetSol: pool.targetSol, complete: !!pool.complete, venue: F.venue } : null,
       holders: c.holderCount != null ? { count: c.holderCount, capped: !!c.holderCountCapped } : null,

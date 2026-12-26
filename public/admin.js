@@ -74,7 +74,7 @@
       });
       row.appendChild(btn);
       var meta = el('div', 'meta');
-      if (b.mint) { var a = el('a', null, b.mint); a.href = main ? 'https://solscan.io/token/' + b.mint : 'https://explorer.solana.com/address/' + b.mint + '?cluster=devnet'; a.target = '_blank'; a.rel = 'noopener'; meta.appendChild(a); meta.appendChild(document.createTextNode('  ')); }
+      if (b.mint) { var a = el('a', null, b.mint); a.href = main ? 'https://solscan.io/token/' + b.mint : 'https://explorer.solana.com/address/' + b.mint + '?cluster=devnet'; a.target = '_blank'; a.rel = 'noopener'; meta.appendChild(a); meta.appendChild(document.createTextNode('  ')); row.appendChild(openIn(b.mint, b.venue, false)); }
       meta.appendChild(document.createTextNode((b.dev ? 'wallet ' + short(b.dev) : '') + (b.at ? '  ' + new Date(b.at).toLocaleString() : '')));
       row.appendChild(meta); box.appendChild(row);
     });
@@ -146,6 +146,23 @@
     try { await window.MatrixLaunch.airdrop(pubkey, 1); s('ok', '1 devnet SOL requested'); } catch (e) { s('err', 'The faucet did not answer. Try https://faucet.solana.com'); }
   });
 
+  // "Open in" menu for a launched coin: the launchpad, GMGN, DexScreener and Solscan. Devnet coins only exist on Explorer.
+  function openIn(mint, where, open) {
+    var main = st.cluster === 'mainnet', d = el('details', 'openin'), list = el('div', 'openlist');
+    if (open) d.open = true;
+    d.appendChild(el('summary', null, 'Open in…'));
+    var links = main ? [
+      [where === 'pump' ? 'pump.fun' : 'Raydium', (where === 'pump' ? 'https://pump.fun/coin/' : 'https://raydium.io/launchpad/token/?mint=') + mint],
+      ['GMGN', 'https://gmgn.ai/sol/token/' + mint],
+      ['DexScreener', 'https://dexscreener.com/solana/' + mint],
+      ['Solscan', 'https://solscan.io/token/' + mint]
+    ] : [['Explorer (devnet)', 'https://explorer.solana.com/address/' + mint + '?cluster=devnet']];
+    links.forEach(function (l) { var a = el('a', null, l[0]); a.href = l[1]; a.target = '_blank'; a.rel = 'noopener'; list.appendChild(a); });
+    if (!main) list.appendChild(el('span', 'd', 'GMGN and DexScreener only list mainnet coins.'));
+    d.appendChild(list);
+    return d;
+  }
+
   function resultBox(r, session, step, where) {
     var box = el('div', 'result');
     if (!r.ok && !r.unknown) { box.classList.add('bad'); box.textContent = '$' + r.symbol + ' did not launch: ' + r.error; return box; }
@@ -154,8 +171,7 @@
     box.appendChild(el('code', null, M));
     var acts = el('div', 'row'); box.appendChild(acts);
     var cp = el('button', 'ghost sm', 'Copy mint'); cp.type = 'button'; cp.onclick = function () { copy(cp, M); }; acts.appendChild(cp);
-    var a = el('a', null, main ? (where === 'pump' ? 'Open on pump.fun' : 'Open on Raydium') : 'Open on Explorer (devnet)');
-    a.href = main ? (where === 'pump' ? 'https://pump.fun/coin/' : 'https://raydium.io/launchpad/token/?mint=') + M : 'https://explorer.solana.com/address/' + M + '?cluster=devnet'; a.target = '_blank'; a.rel = 'noopener'; acts.appendChild(a);
+    acts.appendChild(openIn(M, where, true));
     var note = !r.ok ? r.error : r.splitError ? 'The coin was created, but its fee split did not go through: ' + r.splitError + ' Press Add fee split, then it is listed.' : r.buyError ? 'The coin was created but the first buy did not go through: ' + r.buyError : !r.atomic ? 'The launch and first buy were separate transactions, so someone could have bought in between.' : '';
     if (note) box.appendChild(el('p', 'd', note));
     var status = el('p', 'd', 'Listing it…'); box.appendChild(status);

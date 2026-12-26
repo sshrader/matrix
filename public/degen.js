@@ -102,7 +102,7 @@
         acts.textContent = '';
         var buy = el('a', 'abtn', d.cluster !== 'mainnet' ? 'Open on Explorer' : d.curve && !d.curve.complete ? (d.venue === 'pump' ? 'Buy on pump.fun' : 'Buy on Raydium') : 'Buy on Jupiter');
         buy.href = d.links.trade; buy.target = '_blank'; buy.rel = 'noopener'; acts.appendChild(buy);
-        if (d.cluster === 'mainnet') { var ch = el('a', 'abtn ghost', 'Chart'); ch.href = d.links.chart; ch.target = '_blank'; ch.rel = 'noopener'; acts.appendChild(ch); }
+        if (d.cluster === 'mainnet') { var ch = el('a', 'abtn ghost', 'Chart'); ch.href = d.links.chart; ch.target = '_blank'; ch.rel = 'noopener'; acts.appendChild(ch); if (d.links.gmgn) { var gm = el('a', 'abtn ghost', 'GMGN'); gm.href = d.links.gmgn; gm.target = '_blank'; gm.rel = 'noopener'; acts.appendChild(gm); } }
         var cp = btn('Copy CA', 'ghost sm', function () { try { navigator.clipboard.writeText(d.coin.mint).then(function () { cp.textContent = 'Copied'; }); } catch (e) { cp.textContent = d.coin.mint; } });
         acts.appendChild(cp);
         acts.appendChild(el('code', 'd', d.coin.mint));

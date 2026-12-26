@@ -405,3 +405,13 @@ summary { cursor: pointer; color: var(--ph); }
   .vrate { font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { .vwarn { animation: none; } }
+
+/* admin: "Open in" menu after a launch */
+.openin { margin: 0; }
+.openin summary { font: 20px/1 var(--disp); padding: 5px 10px; border: 1px solid var(--ph-dim); display: inline-block; list-style: none; }
+.openin summary::-webkit-details-marker { display: none; }
+.openin summary::after { content: ' \25BE'; }
+.openin[open] summary::after { content: ' \25B4'; }
+.openlist { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
+.openlist a { font: 20px/1 var(--disp); color: var(--ph-hot); border: 1px solid var(--ph-faint); padding: 6px 10px; text-decoration: none; }
+.openlist a:hover { border-color: var(--ph); background: rgba(125,255,166,.08); }
