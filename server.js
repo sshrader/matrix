@@ -252,12 +252,14 @@ function cachedPng(key, make) {
   if (!b) { b = make(); imgCache.set(key, b); if (imgCache.size > 200) imgCache.delete(imgCache.keys().next().value); }
   return b;
 }
-function sendPng(res, buf) { res.writeHead(200, { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff' }); res.end(buf); }
+function sendPng(res, buf) { res.writeHead(200, { 'Content-Type': 'image/png', 'Content-Length': buf.length, 'Cache-Control': 'public, max-age=600', 'X-Content-Type-Options': 'nosniff', 'Access-Control-Allow-Origin': '*' }); res.end(buf); }
 const hostOf = (req) => baseUrl(req).replace(/^https?:\/\//, '');
-function siteImage(req, res) {
-  const coin = currentCoin(), host = hostOf(req);
+function siteStatus(coin) {
   const br = LAST_SNAP && LAST_SNAP.breach && coin && LAST_SNAP.coin && LAST_SNAP.coin.mint === coin.mint ? LAST_SNAP.breach : null;
-  const status = !br ? '' : br.stage === 'curve' ? Math.floor(br.cipher) + '% BROKEN' : br.stage === 'done' ? 'FULLY BREACHED' : 'CORE BREACHED';
+  return !br ? '' : br.stage === 'curve' ? Math.floor(br.cipher) + '% BROKEN' : br.stage === 'done' ? 'FULLY BREACHED' : 'CORE BREACHED';
+}
+function siteImage(req, res) {
+  const coin = currentCoin(), host = hostOf(req), status = siteStatus(coin);
   sendPng(res, cachedPng('site|' + host + '|' + (coin ? coin.mint + coin.symbol : '') + '|' + status, () => card.siteCard({ host, symbol: coin && coin.symbol, mint: coin && coin.mint, status })));
 }
 function shareImage(req, res, m) {
@@ -675,6 +677,7 @@ const server = http.createServer(async (req, res) => {
     { const sm = /^\/og\/([a-z]+)\/(\d{1,7})\/([A-Za-z0-9_-]{1,12})\.png$/.exec(p); if (sm) return shareImage(req, res, sm); }
     { const sm = /^\/s\/([a-z]+)\/(\d{1,7})\/([A-Za-z0-9_-]{1,12})$/.exec(p); if (sm) return sharePage(req, res, sm); }
     if (p === '/api/health') return send(res, 200, { ok: true });
+    if (p === '/robots.txt') { res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' }); return res.end('User-agent: *\nAllow: /\nDisallow: /admin\nDisallow: /api/\n'); }
     if (p === THREE_URL) return serveThree(req, res);
     if (p === '/launch.js') {
       if (!fs.existsSync(LAUNCH_JS)) return send(res, 404, 'Not built yet. Run npm run build.');
@@ -687,7 +690,8 @@ const server = http.createServer(async (req, res) => {
     if (p === '/' || p === '/index.html') {
       let html; try { html = fs.readFileSync(path.join(PUBLIC, 'index.html'), 'utf8'); } catch (e) { return send(res, 404, 'Not found'); }
       const coin = currentCoin();
-      html = html.split('%THREE%').join(THREE_URL).split('%ORIGIN%').join(esc(baseUrl(req))).split('%TITLE%').join(esc(coin && coin.symbol ? 'MF-7 breach console · $' + coin.symbol : 'MF-7 breach console'));
+      const ogv = crypto.createHash('sha1').update((coin ? coin.mint + coin.symbol : '') + '|' + siteStatus(coin)).digest('hex').slice(0, 8);
+      html = html.split('%OGV%').join(ogv).split('%THREE%').join(THREE_URL).split('%ORIGIN%').join(esc(baseUrl(req))).split('%TITLE%').join(esc(coin && coin.symbol ? 'MF-7 breach console · $' + coin.symbol : 'MF-7 breach console'));
       res.writeHead(200, Object.assign({ 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-cache' }, PAGE_HEADERS));
       return res.end(html);
     }

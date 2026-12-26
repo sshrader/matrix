@@ -221,7 +221,10 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   check('a bad name in a share becomes anon', (await (await fetch(base + '/s/snipe/500/a')).text()).includes('anon intercepted packets'));
   check('the site preview image is a PNG', (await fetch(base + '/og.png')).headers.get('content-type') === 'image/png');
   const home = await (await fetch(base + '/')).text();
-  check('the home page has absolute preview tags', home.includes('content="' + base + '/og.png"') && !home.includes('%ORIGIN%'));
+  check('the home page has absolute, versioned preview tags', new RegExp('name="twitter:image" content="' + base + '/og\\.png\\?v=[0-9a-f]{8}"').test(home) && home.includes('name="twitter:title"') && !/%(ORIGIN|OGV|TITLE)%/.test(home));
+  const ogr = await fetch(base + '/og.png?v=abc');
+  check('the versioned preview image loads with its length', ogr.status === 200 && +ogr.headers.get('content-length') > 1000);
+  check('robots.txt lets crawlers read the page', /Allow: \//.test(await (await fetch(base + '/robots.txt')).text()));
   const lv = await (await fetch(base + '/api/live')).json();
   check('the live feed answers', lv.ok === true || lv.coin === null);
 
