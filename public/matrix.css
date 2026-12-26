@@ -415,3 +415,15 @@ summary { cursor: pointer; color: var(--ph); }
 .openlist { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 8px; }
 .openlist a { font: 20px/1 var(--disp); color: var(--ph-hot); border: 1px solid var(--ph-faint); padding: 6px 10px; text-decoration: none; }
 .openlist a:hover { border-color: var(--ph); background: rgba(125,255,166,.08); }
+
+/* main page: the launch button in the dock, and the public /launch page */
+.dock .launchbtn { font: 21px/1 var(--disp); color: var(--ph-hot); border: 1px solid var(--ph-dim); padding: 5px 10px; white-space: nowrap; text-decoration: none; text-shadow: var(--glow); margin-left: 8px; align-self: center; }
+.dock .launchbtn:hover { background: rgba(125,255,166,.1); border-color: var(--ph); }
+.dock .pay ~ .launchbtn, .dock .launchbtn + .pay { margin-left: 8px; }
+.bar a.back { color: var(--ph); text-decoration: none; }
+.bar a.back:hover { color: var(--ph-hot); }
+.thumb.sm { width: 32px; height: 32px; flex: none; }
+@media (max-width: 860px) { .dock .launchbtn { font-size: 18px; padding: 4px 8px; } }
+#recent .item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+#recent .item > .h { flex: 1; min-width: 0; }
+#recent .meta { flex-basis: 100%; word-break: break-all; }

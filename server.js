@@ -132,15 +132,16 @@ function guardAdmin(req, res) {
 }
 
 // ---- the launch book: listed coins and open launch sessions, one file per network ----
-const bookFile = (c) => path.join(DATA_DIR, 'launches-' + c.cluster + '.json');
-function loadBook(c) {
-  let d; try { d = JSON.parse(fs.readFileSync(bookFile(c), 'utf8')); } catch (e) { d = {}; }
+// Coins launched by visitors from /launch go in their own book, so they never take over the MF-7 story.
+const bookFile = (c, pub) => path.join(DATA_DIR, (pub ? 'public-' : 'launches-') + c.cluster + '.json');
+function loadBook(c, pub) {
+  let d; try { d = JSON.parse(fs.readFileSync(bookFile(c, pub), 'utf8')); } catch (e) { d = {}; }
   d.launched = d.launched || {}; d.holds = d.holds || {};
   const now = Date.now();
   for (const k of Object.keys(d.holds)) if (d.holds[k].until < now) delete d.holds[k];
   return d;
 }
-function saveBook(c, d) { const f = bookFile(c); fs.writeFileSync(f + '.tmp', JSON.stringify(d)); fs.renameSync(f + '.tmp', f); }
+function saveBook(c, d, pub) { const f = bookFile(c, pub); fs.writeFileSync(f + '.tmp', JSON.stringify(d)); fs.renameSync(f + '.tmp', f); }
 const nextId = (d) => String(Object.keys(d.launched).reduce((m, k) => Math.max(m, Number(k) || 0), 0) + 1);
 const newest = (d) => Object.values(d.launched).sort((x, y) => y.at - x.at)[0] || null;
 
@@ -299,9 +300,27 @@ function adminState(req, res) {
 
 // Step 1: the admin's wallet signs a free message and gets a launch session for one coin.
 const challenges = new Map();
-const challengeMessage = (wallet, nonce, expires) => 'Matrix launch\nSign to prove you own this wallet. This sends no transaction and costs nothing.\nWallet: ' + wallet + '\nNonce: ' + nonce + '\nExpires: ' + new Date(expires).toISOString();
-async function challenge(req, res) {
-  if (!guardAdmin(req, res)) return;
+const challengeMessage = (wallet, nonce, expires) => 'MF-7 launch\nSign to prove you own this wallet. This sends no transaction and costs nothing.\nWallet: ' + wallet + '\nNonce: ' + nonce + '\nExpires: ' + new Date(expires).toISOString();
+// Public launches (/launch): on unless PUBLIC_LAUNCH=off. No admin token, but sign-ins and uploads are rate limited per address.
+const publicOn = () => env('PUBLIC_LAUNCH').toLowerCase() !== 'off';
+function guardPublic(req, res, what, max) {
+  if (!publicOn()) { send(res, 503, { error: 'Launching is turned off on this site.' }); return false; }
+  if (what && limited(what + ':' + clientIp(req), max)) { send(res, 429, { error: 'Too many tries from this address. Wait an hour.' }); return false; }
+  return true;
+}
+const gate = (req, res, pub, what, max) => (pub ? guardPublic(req, res, what, max) : guardAdmin(req, res));
+function publicLaunchState(req, res) {
+  if (!guardPublic(req, res)) return;
+  const c = cfg();
+  send(res, 200, { cluster: c.cluster, maxBuy: c.maxBuy, program: chain.PROGRAMS[c.cluster], platformId: platformFor(c), ownPlatform: !!c.platformId, pump: c.pump, devnetProxy: c.cluster === 'devnet' && !!devnetRpc(), rows: [] });
+}
+function publicRecent(req, res) {
+  const c = cfg(), d = loadBook(c, true);
+  const rows = Object.values(d.launched).sort((x, y) => y.at - x.at).slice(0, 12).map((L) => ({ name: L.name, symbol: L.symbol, mint: L.mint, venue: venueOf(L), img: L.img || '', at: L.at }));
+  send(res, 200, { cluster: c.cluster, rows });
+}
+async function challenge(req, res, pub) {
+  if (!gate(req, res, pub, 'signin', 40)) return;
   const body = await jsonBody(req, res); if (!body) return;
   if (typeof body.wallet !== 'string' || !B58_RE.test(body.wallet)) return send(res, 400, { error: 'Wallet address looks wrong.' });
   const now = Date.now();
@@ -310,28 +329,28 @@ async function challenge(req, res) {
   challenges.set(nonce, { wallet: body.wallet, expires });
   send(res, 200, { nonce, message: challengeMessage(body.wallet, nonce, expires) });
 }
-async function reserve(req, res) {
-  if (!guardAdmin(req, res)) return;
+async function reserve(req, res, pub) {
+  if (!gate(req, res, pub)) return;
   const c = cfg(), body = await jsonBody(req, res); if (!body) return;
   const { wallet, nonce } = body;
   if (typeof wallet !== 'string' || !B58_RE.test(wallet) || typeof nonce !== 'string') return send(res, 400, { error: 'Missing wallet or nonce.' });
   const ch = challenges.get(nonce); challenges.delete(nonce);
   if (!ch || ch.wallet !== wallet || ch.expires < Date.now()) return send(res, 401, { error: 'That sign-in expired. Press Launch again.' });
   if (!verifySignature(wallet, challengeMessage(wallet, nonce, ch.expires), body.signature)) return send(res, 401, { error: 'The signature did not match this wallet.' });
-  const d = loadBook(c);
-  for (const k of Object.keys(d.holds)) if (d.holds[k].wallet === wallet) delete d.holds[k];
+  const d = loadBook(c, pub);
+  for (const k of Object.keys(d.holds)) if (d.holds[k].wallet === wallet || d.holds[k].until < Date.now()) delete d.holds[k];
   const token = crypto.randomBytes(24).toString('hex'), key = 'h' + crypto.randomBytes(6).toString('hex');
   d.holds[key] = { wallet, token, until: Date.now() + HOLD_TTL, pending: {} };
-  saveBook(c, d);
+  saveBook(c, d, pub);
   send(res, 200, { token, expires: d.holds[key].until, cluster: c.cluster });
 }
 // The session token (from reserve) travels as X-Launch-Session next to the admin token.
-function authHold(req, res) {
-  if (!guardAdmin(req, res)) return null;
-  const token = String(req.headers['x-launch-session'] || '').trim(), c = cfg(), d = loadBook(c);
-  const slot = token.length >= 32 ? Object.keys(d.holds).find((k) => d.holds[k].token === token) : null;
+function authHold(req, res, pub) {
+  if (!gate(req, res, pub)) return null;
+  const token = String(req.headers['x-launch-session'] || '').trim(), c = cfg(), d = loadBook(c, pub);
+  const slot = token.length >= 32 ? Object.keys(d.holds).find((k) => d.holds[k].token === token && d.holds[k].until > Date.now()) : null;
   if (!slot) { send(res, 401, { error: 'The launch session expired. Press Launch again.' }); return null; }
-  return { c, d, slot, hold: d.holds[slot] };
+  return { c, d, slot, hold: d.holds[slot], pub: !!pub };
 }
 
 function cleanTwitter(v) {
@@ -379,8 +398,9 @@ async function pin(buf, name, type) {
   return cid;
 }
 
-async function createMetadata(req, res) {
-  const a = authHold(req, res); if (!a) return;
+async function createMetadata(req, res, pub) {
+  if (pub && !guardPublic(req, res, 'upload', 12)) return;
+  const a = authHold(req, res, pub); if (!a) return;
   const input = await jsonBody(req, res, 1.8 * 1024 * 1024); if (!input) return;
   const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(String(input.logo || ''));
   const logo = m ? Buffer.from(m[1], 'base64') : null;
@@ -396,9 +416,17 @@ async function createMetadata(req, res) {
   const website = cleanWebsite(input.website);
   if (website === null) return send(res, 400, { error: 'Website must be a link starting with https://.' });
   if (Object.keys(a.hold.pending || {}).length) return send(res, 409, { error: 'One coin per launch.' });
+  if (a.pub) {
+    if (BAD_NAME.test(name + ' ' + symbol + ' ' + description)) return send(res, 400, { error: 'Please choose different words for the name, ticker or description.' });
+    // Visitors cannot launch look-alikes of this site's own coin.
+    const own = [a.c.tokenSymbol, 'MF7', 'MF-7'].filter(Boolean).map((x) => x.toLowerCase().replace(/[^a-z0-9]/g, ''));
+    const flat = (x) => x.toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (own.some((o) => flat(symbol) === o || flat(name).includes(o))) return send(res, 400, { error: 'That name or ticker belongs to this site\'s own coin. Choose your own.' });
+  }
   const id = crypto.randomBytes(8).toString('hex'), base = baseUrl(req), ipfs = !!pinataJwt();
   fs.writeFileSync(path.join(IMG_DIR, id + '.png'), logo); // kept here too, for the admin preview
-  const doc = { name, symbol, description, image: base + '/images/' + id + '.png', external_url: base };
+  // A visitor's coin does not point at this site, so nobody mistakes it for the site's own coin.
+  const doc = a.pub ? { name, symbol, description, image: base + '/images/' + id + '.png' } : { name, symbol, description, image: base + '/images/' + id + '.png', external_url: base };
   if (twitter) doc.twitter = twitter;
   if (website) doc.website = website;
   let uri = base + '/metadata/' + id + '.json';
@@ -412,7 +440,7 @@ async function createMetadata(req, res) {
   fs.writeFileSync(path.join(META_DIR, id + '.json'), JSON.stringify(doc, null, 2));
   a.hold.pending = { [id]: { name, symbol, uri, img: '/images/' + id + '.png' } };
   a.hold.until = Date.now() + HOLD_TTL;
-  saveBook(a.c, a.d);
+  saveBook(a.c, a.d, a.pub);
   send(res, 201, { id, uri, image: doc.image, ipfs });
 }
 
@@ -470,8 +498,8 @@ async function verifySplit(c, sig, mint, wallet, share) {
 }
 
 // Step 3: after the launch lands, the server reads it from the chain and lists the coin.
-async function launched(req, res) {
-  const a = authHold(req, res); if (!a) return;
+async function launched(req, res, pub) {
+  const a = authHold(req, res, pub); if (!a) return;
   const b = await jsonBody(req, res, 2000); if (!b) return;
   const mint = text(b.mint, 60), sig = text(b.signature, 120), id = text(b.id, 20);
   if (!B58_RE.test(mint) || b58decode(mint).length !== 32) return send(res, 400, { error: 'That is not a valid coin address.' });
@@ -492,17 +520,17 @@ async function launched(req, res) {
     shareBps = a.c.pump.bps;
   }
   if (!vr.data.some((x) => x.includes(Buffer.from(p.uri, 'utf8')))) return send(res, 422, { error: 'That launch used different coin details.' });
-  const d = loadBook(a.c), hold = d.holds[a.slot];
+  const d = loadBook(a.c, a.pub), hold = d.holds[a.slot];
   if (Object.values(d.launched).some((l) => l.mint === mint)) return send(res, 409, { error: 'That coin is already listed.' });
   if (!hold || !hold.pending || !hold.pending[id]) return send(res, 409, { error: 'That coin was already handled.' });
   d.launched[nextId(d)] = { venue: vr.venue, shareBps, mint, signature: sig, wallet: a.hold.wallet, name: p.name, symbol: p.symbol, uri: p.uri, img: p.img, at: Date.now() };
   delete d.holds[a.slot];
-  saveBook(a.c, d);
+  saveBook(a.c, d, a.pub);
   send(res, 200, { ok: true });
 }
-async function releaseHold(req, res) {
-  const a = authHold(req, res); if (!a) return;
-  delete a.d.holds[a.slot]; saveBook(a.c, a.d);
+async function releaseHold(req, res, pub) {
+  const a = authHold(req, res, pub); if (!a) return;
+  delete a.d.holds[a.slot]; saveBook(a.c, a.d, a.pub);
   send(res, 200, { ok: true });
 }
 // List a coin that is already on the chain, when the automatic listing did not go through.
@@ -531,12 +559,16 @@ async function adminRemove(req, res) {
   send(res, 200, { ok: true });
 }
 
-// Forwards one JSON-RPC call to the private RPC, admin only, so the RPC address and its credits stay private.
+// Forwards one JSON-RPC call to the private RPC, so its address stays private. Open to the admin, and to visitors while
+// public launches are on (their wallets need it to launch), limited per address and to the calls a launch makes.
 const RPC_METHODS = new Set(['getLatestBlockhash', 'getBlockHeight', 'getAccountInfo', 'getMultipleAccounts', 'getBalance', 'getSlot',
   'simulateTransaction', 'sendTransaction', 'getSignatureStatuses', 'getTransaction', 'getGenesisHash', 'getFeeForMessage', 
   'getMinimumBalanceForRentExemption', 'getRecentPrioritizationFees', 'getTokenAccountBalance', 'getTokenAccountsByOwner', 'getEpochInfo', 'getVersion']);
 async function rpcProxy(req, res, cluster) {
-  if (!guardAdmin(req, res)) return;
+  if (!adminOk(req)) {
+    if (!publicOn()) { if (!guardAdmin(req, res)) return; }
+    else if (limited('rpc:' + clientIp(req), 3000)) return send(res, 429, { error: 'Too many requests. Try again later.' });
+  }
   const c = cfg(), target = c.cluster !== cluster ? '' : cluster === 'devnet' ? devnetRpc() : /^https?:\/\//.test(c.rpc) ? c.rpc : '';
   if (!target) return send(res, 404, { error: 'No private RPC is set up here for ' + cluster + '.' });
   let body;
@@ -580,6 +612,7 @@ async function postScore(req, res) {
 const STATIC = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/admin': ['admin.html', 'text/html; charset=utf-8'],
+  '/launch': ['launch.html', 'text/html; charset=utf-8'],
   '/matrix.css': ['matrix.css', 'text/css; charset=utf-8'],
   '/matrix.js': ['matrix.js', 'application/javascript; charset=utf-8'],
   '/admin.js': ['admin.js', 'application/javascript; charset=utf-8'],
@@ -614,11 +647,17 @@ const ROUTES = {
   'GET /api/scores': scoresApi,
   'POST /api/scores': postScore,
   'POST /api/admin/state': adminState,
-  'POST /api/admin/challenge': challenge,
-  'POST /api/admin/reserve': reserve,
-  'POST /api/admin/metadata': createMetadata,
-  'POST /api/admin/launched': launched,
-  'POST /api/admin/release': releaseHold,
+  'POST /api/admin/challenge': (q, r) => challenge(q, r, false),
+  'POST /api/admin/reserve': (q, r) => reserve(q, r, false),
+  'POST /api/admin/metadata': (q, r) => createMetadata(q, r, false),
+  'POST /api/admin/launched': (q, r) => launched(q, r, false),
+  'POST /api/admin/release': (q, r) => releaseHold(q, r, false),
+  'POST /api/launch/state': publicLaunchState,
+  'POST /api/launch/challenge': (q, r) => challenge(q, r, true),
+  'POST /api/launch/reserve': (q, r) => reserve(q, r, true),
+  'POST /api/launch/metadata': (q, r) => createMetadata(q, r, true),
+  'POST /api/launch/launched': (q, r) => launched(q, r, true),
+  'POST /api/launch/release': (q, r) => releaseHold(q, r, true),
   'POST /api/admin/attach': adminAttach,
   'POST /api/admin/remove': adminRemove,
 };
@@ -629,6 +668,7 @@ const server = http.createServer(async (req, res) => {
     { const m = /^\/api\/rpc\/(mainnet|devnet)$/.exec(p); if (m && req.method === 'POST') return await rpcProxy(req, res, m[1]); }
     if (req.method !== 'GET' && req.method !== 'HEAD') return send(res, 405, 'Method not allowed');
     if (p === '/api/state') return publicState(res);
+    if (p === '/api/launch/recent') return publicRecent(req, res);
     if (p === '/api/live') return await liveApi(req, res);
     if (p === '/api/logs') return await logsApi(req, res);
     if (p === '/og.png') return siteImage(req, res);

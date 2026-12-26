@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Launch a coin · MF-7</title>
+<meta name="description" content="Launch your own Solana coin on pump.fun or Raydium LaunchLab, from your own wallet.">
+<meta name="theme-color" content="#010d05">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/matrix.css">
+</head>
+<body class="adm" data-mode="public">
+<div class="crt">
+  <header class="bar">
+    <a class="host back" href="/">mf-7 <span class="dim">launch a coin</span></a>
+    <span>Network <b id="net">–</b></span>
+    <button type="button" class="ghost sm" id="wbtn">Connect wallet</button>
+  </header>
+
+  <main class="admin">
+    <p class="msg" id="msg" role="status"></p>
+    <div id="tools" hidden>
+      <section class="panel">
+        <h1>Launch your own coin</h1>
+        <p class="d">Your coin launches from your own wallet, and you are its creator. Pick a launchpad, add the details, then approve it in Phantom.</p>
+        <div class="venues" role="group" aria-label="Launchpad">
+          <button type="button" class="venue" data-v="pump" aria-pressed="false">pump.fun<small id="pumpnote">Bonding curve on pump.fun</small></button>
+          <button type="button" class="venue on" data-v="launchlab" aria-pressed="true">Raydium LaunchLab<small>Bonding curve, then a Raydium pool</small></button>
+        </div>
+        <p class="d" id="vfee"></p>
+        <div class="grid2">
+          <label>Coin name<input type="text" id="nm" maxlength="32" placeholder="Your coin"></label>
+          <label>Ticker<input type="text" id="tk" maxlength="10" placeholder="TICKER"></label>
+          <label>Image<input type="file" id="img" accept="image/png,image/jpeg,image/webp,image/gif"></label>
+          <label>First buy (SOL)<input type="text" id="buy" value="0.1" inputmode="decimal"><small id="buyhint"></small></label>
+          <label class="wide">Description<textarea id="ds" maxlength="500" rows="3" placeholder="What is your coin about?"></textarea></label>
+          <label>X / Twitter<input type="text" id="tw" maxlength="120" placeholder="@yourcoin"></label>
+          <label>Website<input type="text" id="ws" maxlength="120" placeholder="https://"></label>
+        </div>
+        <div class="row"><span class="thumb" id="thumb" aria-hidden="true"></span><button type="button" id="rev">Review launch</button><button type="button" class="ghost" id="air" hidden>Get 1 devnet SOL</button></div>
+        <div class="review" id="review" hidden>
+          <p class="h" id="rvtext"></p>
+          <p class="d" id="rvnote"></p>
+          <div class="row"><button type="button" id="go">Launch</button><button type="button" class="ghost" id="edit">Edit</button></div>
+        </div>
+        <div class="steps" id="log"></div>
+        <div id="results"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Recent launches</h2>
+        <div id="recent"></div>
+      </section>
+    </div>
+  </main>
+  <p class="footnote">Launching creates a real coin and spends real SOL on mainnet. Every transaction is checked, dry run, then signed in your own wallet. Coins launched here belong to the people who launch them; MF-7 does not run, review or endorse them.</p>
+</div>
+<script src="/launch.js"></script>
+<script src="/admin.js"></script>
+</body>
+</html>

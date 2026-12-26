@@ -47,8 +47,14 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   check('the right token opens admin state on devnet', st.cluster === 'devnet' && st.program === chain.PROGRAMS.devnet && Array.isArray(st.rows));
   check('admin state does not leak the RPC address', !JSON.stringify(st).includes(String(rpc.address().port)));
 
-  // The RPC proxy is admin only.
-  check('the RPC proxy refuses the public', (await post('/api/rpc/devnet', { method: 'getBalance', params: [] }, { admin: false })).status === 401);
+  // The RPC proxy: admin only when public launches are off; open (rate limited) to visitors while they are on.
+  process.env.PUBLIC_LAUNCH = 'off';
+  check('with PUBLIC_LAUNCH=off the RPC proxy refuses the public', (await post('/api/rpc/devnet', { method: 'getBalance', params: [] }, { admin: false })).status === 401);
+  check('with PUBLIC_LAUNCH=off the public launcher is off', (await post('/api/launch/state', {}, { admin: false })).status === 503);
+  delete process.env.PUBLIC_LAUNCH;
+  const pubRpc = await post('/api/rpc/devnet', { method: 'getBalance', params: ['x'] }, { admin: false });
+  check('visitors can reach the RPC proxy for a launch', pubRpc.status === 200 && pubRpc.json.result === 42);
+  check('visitors still cannot call other RPC methods', (await post('/api/rpc/devnet', { method: 'getProgramAccounts' }, { admin: false })).status === 400);
   const via = await post('/api/rpc/devnet', { jsonrpc: '2.0', id: 7, method: 'getBalance', params: ['x'] });
   check('the RPC proxy forwards for the admin', via.status === 200 && via.json.result === 42, JSON.stringify(via.json));
   check('an unlisted RPC method is refused', (await post('/api/rpc/devnet', { method: 'getProgramAccounts' })).status === 400);
@@ -155,6 +161,32 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   check('a refused Pinata key stops the launch with a clear error', bad.status === 502 && /PINATA_JWT/.test(bad.json.error), JSON.stringify(bad.json));
   await post('/api/admin/release', {}, { session: s5 });
   delete process.env.PINATA_JWT; delete process.env.PINATA_UPLOAD_URL; delete process.env.PINATA_GATEWAY; pinata.close();
+
+  // Public launches from /launch: no admin token, their own list, and they never take over the MF-7 coin.
+  const before = (await pub()).coin;
+  const ps = (await post('/api/launch/state', {}, { admin: false })).json;
+  check('the public launcher shares the platform settings', ps.program === chain.PROGRAMS.devnet && ps.platformId === st.platformId && !JSON.stringify(ps).includes(String(rpc.address().port)));
+  const vis = wallet();
+  const pch = (await post('/api/launch/challenge', { wallet: vis.address }, { admin: false })).json;
+  const prs = await post('/api/launch/reserve', { wallet: vis.address, nonce: pch.nonce, signature: vis.sign(pch.message) }, { admin: false });
+  check('a visitor gets a launch session without the admin token', prs.status === 200 && !!prs.json.token);
+  const psess = prs.json.token;
+  check('a visitor session does not open admin calls', (await post('/api/admin/metadata', { logo, name: 'Sneaky', symbol: 'SNK' }, { admin: false, session: psess })).status === 401);
+  check('a look-alike of the site coin is refused', (await post('/api/launch/metadata', { logo, name: 'MF-7 Two', symbol: 'MFX' }, { admin: false, session: psess })).status === 400);
+  check('the site ticker is refused', (await post('/api/launch/metadata', { logo, name: 'Other', symbol: 'MF7' }, { admin: false, session: psess })).status === 400);
+  const pm = await post('/api/launch/metadata', { logo, name: 'Visitor Coin', symbol: 'VIS' }, { admin: false, session: psess });
+  check('a visitor coin gets metadata', pm.status === 201, JSON.stringify(pm.json));
+  const pmeta = await (await fetch(base + '/metadata/' + pm.json.id + '.json')).json();
+  check('a visitor coin does not point at this site', pmeta.symbol === 'VIS' && !pmeta.external_url);
+  const pmint = wallet().address, psig = sigOf();
+  txs[psig] = fakeTx(pmint, pm.json.uri, { payer: vis.address });
+  const pl2 = await post('/api/launch/launched', { id: pm.json.id, mint: pmint, signature: psig }, { admin: false, session: psess });
+  check('a visitor launch is confirmed', pl2.status === 200, JSON.stringify(pl2.json));
+  const rec = await (await fetch(base + '/api/launch/recent')).json();
+  check('it shows in recent launches', rec.rows.length === 1 && rec.rows[0].mint === pmint && rec.rows[0].symbol === 'VIS');
+  check('a visitor launch does not take over the MF-7 coin', JSON.stringify((await pub()).coin) === JSON.stringify(before));
+  check('admin does not list visitor coins', !(await post('/api/admin/state', {})).json.rows.some((r) => r.mint === pmint));
+  check('the launch page is served', (await fetch(base + '/launch')).status === 200);
 
   // Leaderboard.
   const sc = async (body) => post('/api/scores', body, { admin: false });

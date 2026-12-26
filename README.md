@@ -46,6 +46,7 @@ MF-7, HALCYON and op-0 are fiction, and the site says so in the `about` command,
 | `PLATFORM_ID` | your LaunchLab platform account (create it on `/admin` under Fees) |
 | `PLATFORM_WALLET` | receives the platform share of pump.fun creator fees; defaults to `C8BdBLW1GdnCR86nSpcfRMbshvHqwKq9qSTTdSn71AeV` |
 | `PUMP_PLATFORM_BPS` | that share in basis points, default 100 (1% of creator fees), at most 1000 |
+| `PUBLIC_LAUNCH` | `off` turns off the public launcher at `/launch`. On by default |
 | `PINATA_JWT` | a Pinata API key (JWT) that can write files. When set, the coin image and metadata are pinned as **public** IPFS files and the coin's on-chain link points there, so it never depends on this server. Unset: kept in `DATA_DIR` and served from here |
 | `PINATA_GATEWAY` | optional IPFS host for those links, e.g. `yourname.mypinata.cloud`. Default `ipfs.io` |
 | `DATA_DIR` | where data is kept (`/data` if present) |
@@ -93,6 +94,12 @@ Scores are kept in `DATA_DIR/scores.json` (the `/data` volume on Railway). They 
 ## The intro
 
 A first-time visitor gets the wake-up intro (`intro()` in `public/matrix.js`): MF-7 speaks, shows the real breach status, and offers a choice. **Join the botnet** cuts to the console through falling characters made from the coin's real transaction signatures and wallets. **Stay asleep** shows a 1999-style front page for the fictional Halcyon Data Systems; a blinking cursor in the corner pulls them back in. It plays once per browser (`?intro` or the `wake` command shows it again), and Esc or "skip intro" skips it. The falling characters also play when a level falls.
+
+## Launch your own coin (`/launch`)
+
+The **launch a coin** button in the dock (or the `launch` command) opens `/launch`, where any visitor can launch their own coin on pump.fun or Raydium LaunchLab from their own wallet. It runs the same checked, dry-run launch as `/admin`, with your fees built in: LaunchLab coins must use your `PLATFORM_ID` platform, and pump.fun coins must give `PLATFORM_WALLET` its `PUMP_PLATFORM_BPS` share of creator fees, or the server will not confirm them.
+
+Visitor coins are kept in their own list (`DATA_DIR/public-<network>.json`) and shown under Recent launches. They never become the coin that drives MF-7. Their metadata does not link to this site, and names or tickers that copy the site's coin (`MF7`, `MF-7`, `TOKEN_SYMBOL`) are refused. Sign-ins, uploads and RPC calls are rate limited per address. While public launches are on, the RPC proxy answers visitors too (the launch needs it), limited to the calls a launch makes; with `PUBLIC_LAUNCH=off` it is admin only again.
 
 ## The bridge view
 

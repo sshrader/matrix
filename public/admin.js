@@ -3,6 +3,9 @@
 (function () {
   'use strict';
   var $ = function (id) { return document.getElementById(id); };
+  // The same launcher runs on /admin and, for visitors, on /launch (body data-mode="public": no admin token, its own API).
+  var PUB = document.body.getAttribute('data-mode') === 'public', API = PUB ? '/api/launch' : '/api/admin';
+  function on(id, ev, fn) { var e = $(id); if (e) e.addEventListener(ev, fn); }
   var token = '', st = null, pubkey = null, running = false, logo = null, venue = 'launchlab';
   var NOCODE = 'The launch code is missing. The server needs npm run build.';
   var NAMES = { launchlab: 'Raydium LaunchLab', pump: 'pump.fun' };
@@ -13,7 +16,8 @@
 
   function post(path, body, session, wait) {
     var ac = new AbortController(), tm = setTimeout(function () { ac.abort(); }, wait || 60000);
-    var h = { 'Content-Type': 'application/json', 'X-Admin-Token': token };
+    var h = { 'Content-Type': 'application/json' };
+    if (!PUB) h['X-Admin-Token'] = token;
     if (session) h['X-Launch-Session'] = session;
     return fetch(path, { method: 'POST', signal: ac.signal, headers: h, body: JSON.stringify(body || {}) }).then(function (r) {
       clearTimeout(tm);
@@ -38,14 +42,14 @@
 
   /* ---------- sign in ---------- */
   function load() {
-    return post('/api/admin/state').then(function (r) {
+    return post(API + '/state').then(function (r) {
       if (r.status === 401) { say('msg', 'Wrong admin token.', 'err'); return false; }
       if (!r.ok) { say('msg', r.json.error || 'Failed (' + r.status + ').', 'err'); return false; }
-      st = r.json; window.MATRIX_DEVNET_PROXY = !!st.devnetProxy; window.MATRIX_ADMIN_TOKEN = token;
+      st = r.json; window.MATRIX_DEVNET_PROXY = !!st.devnetProxy; if (!PUB) window.MATRIX_ADMIN_TOKEN = token;
       draw(); return true;
     });
   }
-  $('tokform').addEventListener('submit', function (e) {
+  on('tokform', 'submit', function (e) {
     e.preventDefault();
     token = $('tok').value.trim();
     if (!token) { say('msg', 'Enter the admin token.', 'err'); return; }
@@ -57,6 +61,7 @@
     $('net').textContent = main ? 'Solana mainnet' : 'Solana devnet'; $('net').className = main ? 'h' : '';
     $('air').hidden = main;
     $('buyhint').textContent = '0 to ' + st.maxBuy + ' SOL';
+    if (PUB) { drawVenue(); recent(); return; }
     $('platid').textContent = st.ownPlatform ? st.platformId : 'not set, using Raydium\'s platform';
     drawVenue();
     var launched = st.rows.filter(function (r) { return r.state === 'launched'; });
@@ -80,6 +85,23 @@
     });
   }
 
+  /* ---------- recent launches (public page) ---------- */
+  function recent() {
+    var box = $('recent'); if (!box) return;
+    fetch('/api/launch/recent').then(function (r) { return r.json(); }).then(function (j) {
+      box.textContent = '';
+      if (!j.rows || !j.rows.length) { box.appendChild(el('p', 'd', 'No coins launched here yet. Yours could be first.')); return; }
+      j.rows.forEach(function (b) {
+        var row = el('div', 'item');
+        if (b.img) { var t = el('span', 'thumb sm'); t.style.backgroundImage = 'url(' + b.img + ')'; row.appendChild(t); }
+        row.appendChild(el('span', 'h', '$' + b.symbol + '  ' + b.name));
+        row.appendChild(openIn(b.mint, b.venue, false));
+        var meta = el('div', 'meta', b.mint + '  ' + new Date(b.at).toLocaleString()); row.appendChild(meta);
+        box.appendChild(row);
+      });
+    }).catch(function () {});
+  }
+
   /* ---------- wallet ---------- */
   function connect() {
     var p = phantom();
@@ -90,6 +112,8 @@
 
   /* ---------- the launch form ---------- */
   function feeText(v) {
+    if (PUB) return v === 'pump' ? (st.pump ? 'This site gets ' + st.pump.bps / 100 + '% of your coin\'s creator fees, written into the launch. You keep the other ' + (100 - st.pump.bps / 100) + '%.' : '')
+      : 'Trading fees follow ' + (st.ownPlatform ? 'this site\'s LaunchLab platform, which takes its platform fee. You earn the creator fee.' : 'Raydium\'s own platform. You earn the creator fee.');
     if (v === 'pump') return st.pump ? 'The platform wallet ' + short(st.pump.wallet) + ' gets ' + st.pump.bps / 100 + '% of this coin\'s creator fees, set inside the launch. Your own wallet\'s launches keep all of them if it is the platform wallet.' : '';
     return 'Trading fees follow ' + (st.ownPlatform ? 'your platform account.' : 'Raydium\'s own platform. Create your own under Fees to earn the platform fee.');
   }
@@ -99,7 +123,7 @@
       var on = b.dataset.v === venue; b.className = 'venue' + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false');
       b.disabled = running || (b.dataset.v === 'pump' && off);
     });
-    $('pumpnote').textContent = off ? 'Set PLATFORM_WALLET to turn on' : 'Bonding curve on pump.fun';
+    $('pumpnote').textContent = off ? (PUB ? 'Not available here' : 'Set PLATFORM_WALLET to turn on') : 'Bonding curve on pump.fun';
     $('vfee').textContent = feeText(venue);
   }
   [].forEach.call(document.querySelectorAll('.venue'), function (b) { b.addEventListener('click', function () { if (running) return; venue = b.dataset.v; $('review').hidden = true; drawVenue(); }); });
@@ -139,7 +163,7 @@
   });
   $('edit').addEventListener('click', function () { $('review').hidden = true; });
 
-  $('air').addEventListener('click', async function () {
+  on('air', 'click', async function () {
     if (!window.MatrixLaunch) { alert(NOCODE); return; }
     if (!pubkey) await connect(); if (!pubkey) return;
     var s = stepper($('log'))('Faucet');
@@ -178,8 +202,12 @@
     var retry = el('button', 'sm', 'Try listing again'); retry.type = 'button'; retry.hidden = true; acts.appendChild(retry);
     async function list() {
       retry.disabled = true;
-      var s = step('List $' + r.symbol), res = await post('/api/admin/launched', { id: r.id, mint: M, signature: r.signature, splitSignature: r.splitSignature || '' }, session);
-      if (res.ok) { s('ok', 'listed. The terminal now shows this coin'); status.textContent = 'Listed. The terminal now ends on this coin unless TOKEN_CA is set.'; retry.hidden = true; load(); }
+      var s = step('List $' + r.symbol), res = await post(API + '/launched', { id: r.id, mint: M, signature: r.signature, splitSignature: r.splitSignature || '' }, session);
+      if (res.ok) {
+        s('ok', PUB ? 'confirmed on chain' : 'listed. The terminal now shows this coin');
+        status.textContent = PUB ? 'Confirmed and added to recent launches. Share the mint address with your community.' : 'Listed. The terminal now ends on this coin unless TOKEN_CA is set.';
+        retry.hidden = true; load();
+      }
       else { s('warn', res.json.error || 'could not confirm'); status.textContent = res.json.error || 'Could not list it yet.'; retry.hidden = false; retry.disabled = false; }
     }
     retry.onclick = list;
@@ -204,15 +232,15 @@
     try {
       if (!pubkey) { await connect(); if (!pubkey) return; }
       var p = phantom(), s1 = step('Sign in with wallet');
-      var ch = await post('/api/admin/challenge', { wallet: pubkey });
+      var ch = await post(API + '/challenge', { wallet: pubkey });
       if (!ch.ok) { s1('err', ch.json.error || 'server replied ' + ch.status); return; }
       var signed;
       try { signed = await p.signMessage(new TextEncoder().encode(ch.json.message), 'utf8'); } catch (e) { s1('err', 'The signature request was declined.'); return; }
-      var rs = await post('/api/admin/reserve', { wallet: pubkey, nonce: ch.json.nonce, signature: b64(signed.signature || signed) });
+      var rs = await post(API + '/reserve', { wallet: pubkey, nonce: ch.json.nonce, signature: b64(signed.signature || signed) });
       if (!rs.ok) { s1('err', rs.json.error || 'server replied ' + rs.status); return; }
       session = rs.json.token; s1('ok', short(pubkey));
       var s2 = step('Details for $' + sym());
-      var md = await post('/api/admin/metadata', { logo: logo, name: $('nm').value.trim(), symbol: sym(), description: $('ds').value.trim(), twitter: $('tw').value.trim(), website: $('ws').value.trim() }, session);
+      var md = await post(API + '/metadata', { logo: logo, name: $('nm').value.trim(), symbol: sym(), description: $('ds').value.trim(), twitter: $('tw').value.trim(), website: $('ws').value.trim() }, session);
       if (!md.ok) { s2('err', md.json.error || 'server replied ' + md.status); return; }
       s2('ok', md.json.ipfs ? 'image and metadata pinned to IPFS' : 'image and metadata saved on this server');
       var coins = [{ id: md.json.id, name: $('nm').value.trim(), symbol: sym(), uri: md.json.uri, buySol: +buy() }];
@@ -222,13 +250,13 @@
       $('review').hidden = true;
     } catch (e) { console.error(e); step('Stopped')('err', (e && e.message) || 'The launch stopped.'); }
     finally {
-      if (session && !sent) post('/api/admin/release', {}, session);
+      if (session && !sent) post(API + '/release', {}, session);
       running = false; $('go').disabled = $('rev').disabled = false; drawVenue();
     }
   });
 
   /* ---------- list an existing coin ---------- */
-  $('attach').addEventListener('click', function () {
+  on('attach', 'click', function () {
     var b = this; say('amsg', '');
     b.disabled = true;
     post('/api/admin/attach', { name: $('aname').value.trim(), symbol: $('asym').value.trim().toUpperCase().replace(/^\$/, ''), mint: $('amint').value.trim(), signature: $('asig').value.trim() }).then(function (r) {
@@ -269,7 +297,7 @@
     d(failed ? 'warn' : 'ok', failed ? 'some fees could not be read. Try again.' : 'done');
     feeBusy = false; $('feechk').disabled = false;
   }
-  $('feechk').addEventListener('click', checkFees);
+  on('feechk', 'click', checkFees);
 
   async function withWallet(fn) {
     var log = stepper(($('plog').textContent = '', $('plog')));
@@ -279,13 +307,13 @@
     try { await fn(phantom(), pubkey, log); } catch (e) { console.error(e); log('Stopped')('err', (e && e.message) || String(e)); }
     $('mkplat').disabled = $('claimplat').disabled = false;
   }
-  $('mkplat').addEventListener('click', function () {
+  on('mkplat', 'click', function () {
     withWallet(async function (p, user, log) {
       var id = await window.MatrixLaunch.createPlatform({ cluster: st.cluster, programId: st.program, wallet: p, user: user, web: location.origin, img: location.origin + '/favicon.svg', feeBps: Math.round(parseFloat($('pfee').value) * 100), creatorFeeBps: Math.round(parseFloat($('cfee').value) * 100) }, log);
       log('Platform address')('ok', id + '  (set PLATFORM_ID to this)');
     });
   });
-  $('claimplat').addEventListener('click', function () {
+  on('claimplat', 'click', function () {
     withWallet(async function (p, user, log) {
       if (!st.ownPlatform) { log('Platform')('err', 'PLATFORM_ID is not set'); return; }
       var n = await window.MatrixLaunch.platformFees(st.cluster, st.program, st.platformId);
@@ -294,4 +322,5 @@
       await window.MatrixLaunch.claimPlatformFees({ cluster: st.cluster, programId: st.program, platformId: st.platformId, wallet: p, user: user }, log);
     });
   });
+  if (PUB) load().then(function (ok) { if (ok) { $('tools').hidden = false; } });
 })();

@@ -393,7 +393,7 @@
     help: function () {
       out('breach:', 'h');
       [['status', 'where the breach stands'], ['logs', 'what we have recovered from MF-7'], ['whoami', 'your operator number'], ['ca', 'the contract address'],
-       ['price', 'price, market cap, curve'], ['scan', 'safety scan of the coin'], ['tape on|off', 'live packets and traces in this log'], ['run', 'rejoin from the top']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
+       ['price', 'price, market cap, curve'], ['scan', 'safety scan of the coin'], ['tape on|off', 'live packets and traces in this log'], ['launch', 'launch your own coin'], ['run', 'rejoin from the top']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
       out('programs:', 'h');
       [['live', 'breach status'], ['snipe', 'intercept packets'], ['mine', 'compute a block'], ['scores', 'operators and badges']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
       out('also: about, clear, ls. Esc skips the run or closes a program.', 'd');
@@ -447,7 +447,8 @@
     clear: function () { log.textContent = ''; },
     exit: function () { out('connection held open. MF-7 is still running.', 'd'); },
     apps: function () { COMMANDS.help(); },
-    wake: function () { if (running) return; intro().then(run); }
+    wake: function () { if (running) return; intro().then(run); },
+    launch: function () { out('opening the launcher…', 'd'); location.href = '/launch'; }
   };
   $('prompt').addEventListener('submit', function (e) {
     e.preventDefault();
