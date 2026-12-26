@@ -88,6 +88,14 @@ Under the status bar, next to `breach status` and `logs`, open from a button or 
 
 Scores are kept in `DATA_DIR/scores.json` (the `/data` volume on Railway). They are sent by the browser, so they are for fun, not proof: each address can post 40 an hour, handles are 2 to 12 letters, digits, `-` or `_`, and impossible scores are refused.
 
+## The intro
+
+A first-time visitor gets the wake-up intro (`intro()` in `public/matrix.js`): MF-7 speaks, shows the real breach status, and offers a choice. **Join the botnet** cuts to the console through falling characters made from the coin's real transaction signatures and wallets. **Stay asleep** shows a 1999-style front page for the fictional Halcyon Data Systems; a blinking cursor in the corner pulls them back in. It plays once per browser (`?intro` or the `wake` command shows it again), and Esc or "skip intro" skips it. The falling characters also play when a level falls.
+
+## The next log decrypts
+
+The next sealed log unscrambles as the coin approaches its level: letters appear in a fixed scattered order in proportion to the progress from the last level (curve %, or market cap for vaults), up to 75%, so the end lands when the level opens. The server sends hidden letters as blocks, never as text (`teaser()` in `lore.js`).
+
 ## The terminal
 
-`public/matrix.js`: the opening run (the visitor's node joins the botnet and gets an operator number, then the real breach state syncs in), the cipher, firewall and botnet panels, and the live wire, where real buys print as packets and sells as traces. Commands: `help`, `status`, `logs`, `whoami`, `ca`, `price`, `scan`, `tape on|off`, `run`, `about`, `ls`, `cat`, `clear`, and each program's name. Esc skips the run or closes a program.
+`public/matrix.js`: the opening run (the visitor's node joins the botnet and gets an operator number, then the real breach state syncs in), the cipher, firewall and botnet panels, and the live wire, where real buys print as packets and sells as traces. Commands: `help`, `wake`, `status`, `logs`, `whoami`, `ca`, `price`, `scan`, `tape on|off`, `run`, `about`, `ls`, `cat`, `clear`, and each program's name. Esc skips the run or closes a program.

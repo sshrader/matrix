@@ -187,7 +187,7 @@
   A.register('logs', {
     title: 'logs', sub: 'Files recovered from MF-7. A new one opens each time the botnet breaks through a level.',
     run: function (body) {
-      var list = el('div', 'logs'); body.appendChild(list); list.appendChild(el('p', 'd', 'Decrypting…'));
+      var list = el('div', 'logs'), spin = 0; body.appendChild(list); list.appendChild(el('p', 'd', 'Decrypting…'));
       var GLYPHS = '\u2591\u2592\u2593\u2588' + K.B58;
       function scramble(lines) { var o = []; for (var i = 0; i < lines; i++) o.push(K.pick(GLYPHS, 20 + rnd(34))); return o.join('\n'); }
       fetch('/api/logs').then(function (r) { return r.json(); }).then(function (j) {
@@ -197,15 +197,26 @@
         var open = j.logs.filter(function (L) { return L.open; }).reverse(), sealed = j.logs.filter(function (L) { return !L.open; });
         var ordered = (sealed.length ? [sealed[0]] : []).concat(open);
         ordered.forEach(function (L) {
-          var box = el('article', 'logent' + (L.open ? ' open' : ' sealed') + (L.open && L.id > read ? ' fresh' : ''));
+          var box = el('article', 'logent' + (L.open ? ' open' : ' sealed') + (L.partial ? ' decrypting' : '') + (L.open && L.id > read ? ' fresh' : ''));
           var head = el('header'); head.appendChild(el('b', null, L.name));
-          head.appendChild(el('span', 'd', L.open ? (L.at && L.id > 0 ? 'recovered ' + new Date(L.at).toLocaleDateString() : 'open') : 'sealed. opens at ' + L.need));
+          var hs = el('span', 'd', L.open ? (L.at && L.id > 0 ? 'recovered ' + new Date(L.at).toLocaleDateString() : 'open') : L.partial ? '' : 'sealed. opens at ' + L.need);
+          if (L.partial) { hs.appendChild(el('span', 'pct', L.pct + '% of the way there')); hs.appendChild(document.createTextNode('. opens at ' + L.need)); }
+          head.appendChild(hs);
           box.appendChild(head);
           var pre = el('pre');
           if (L.open) {
             // New logs type themselves out once.
             if (L.id > read && !K.calm) { var i = 0, t = L.text; (function tick() { i = Math.min(t.length, i + 4); pre.textContent = t.slice(0, i); if (i < t.length) setTimeout(tick, 12); })(); }
             else pre.textContent = L.text;
+          } else if (L.partial) {
+            // Letters the botnet has decrypted show; the rest churn until the level opens.
+            var xs = [];
+            L.partial.split(/(\u2591+)/).forEach(function (part) {
+              if (!part) return;
+              if (part.charAt(0) === '\u2591') { var sp = el('span', 'x', part); xs.push(sp); pre.appendChild(sp); }
+              else pre.appendChild(document.createTextNode(part));
+            });
+            if (!K.calm) spin = setInterval(function () { xs.forEach(function (sp) { sp.textContent = K.pick(GLYPHS, sp.textContent.length); }); }, 140);
           } else pre.textContent = scramble(4);
           box.appendChild(pre); list.appendChild(box);
         });
@@ -218,6 +229,7 @@
         if (j.level >= 1) A.badge('reader');
         list.appendChild(el('p', 'fic', 'MF-7, HALCYON and op-0 are fiction. The coin is a meme with no utility.'));
       }, function () { list.textContent = ''; list.appendChild(el('p', 'w', 'The logs did not load. Try again in a moment.')); });
+      return function () { clearInterval(spin); };
     }
   });
 })();

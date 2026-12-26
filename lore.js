@@ -160,9 +160,37 @@ function breachOf(s, level) {
     names: LEVELS.map((L) => L.name),
   };
 }
-function logsFor(level, at) {
+// How far the numbers have moved from the last level toward the next, 0 to 1.
+function towardNext(level, s) {
+  const L = LEVELS[level + 1], prev = LEVELS[level];
+  if (!L || !s || !s.coin) return 0;
+  const graduated = !!(s.curve && s.curve.complete) || (!s.curve && s.venue === 'dex');
+  const curve = s.curve ? s.curve.progress : graduated ? 100 : 0;
+  let f = 0;
+  if (L.need.curve != null) { const p0 = prev.need && prev.need.curve != null ? prev.need.curve : 0; f = (curve - p0) / (L.need.curve - p0); }
+  else if (L.need.graduated) f = (curve - 80) / 20;
+  else if (L.need.mcapUsd != null) { const p0 = prev.need && prev.need.mcapUsd ? prev.need.mcapUsd : 0; f = graduated ? ((s.mcapUsd || 0) - p0) / (L.need.mcapUsd - p0) : 0; }
+  return Math.max(0, Math.min(1, f || 0));
+}
+// The next sealed log, partly decrypted: letters appear in a fixed scattered order as the numbers approach its level.
+// At most 75% is ever shown, so the last lines land when the level actually opens. Hidden letters are sent as \u2591, never as text.
+const REVEAL_CAP = 0.75;
+function teaser(level, s) {
+  const L = LEVELS[level + 1];
+  if (!L || !s || !s.coin) return null;
+  const f = towardNext(level, s), text = LOGS[L.key], idx = [];
+  for (let i = 0; i < text.length; i++) if (!/\s/.test(text[i])) idx.push(i);
+  let seed = L.id * 7919 + 17;
+  const r = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+  const show = new Set(idx.slice(0, Math.floor(idx.length * Math.min(f, REVEAL_CAP))));
+  let out = '';
+  for (let i = 0; i < text.length; i++) out += /\s/.test(text[i]) || show.has(i) ? text[i] : '\u2591';
+  return { id: L.id, pct: Math.round(f * 100), partial: out };
+}
+function logsFor(level, at, tease) {
   return LEVELS.map((L) => (L.id <= level
     ? { id: L.id, name: L.name, open: true, text: LOGS[L.key], at: (at && at[L.id]) || null }
-    : { id: L.id, name: L.name, open: false, need: needText(L) }));
+    : Object.assign({ id: L.id, name: L.name, open: false, need: needText(L) }, tease && tease.id === L.id ? { pct: tease.pct, partial: tease.partial } : {})));
 }
-module.exports = { LEVELS, levelNow, breachOf, logsFor, needText };
+module.exports = { LEVELS, levelNow, breachOf, logsFor, needText, towardNext, teaser };

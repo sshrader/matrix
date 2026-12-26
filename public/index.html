@@ -84,6 +84,32 @@
     </div>
   </div>
 
+  <div class="intro" id="intro" hidden>
+    <button type="button" class="skip" id="introskip">skip intro</button>
+    <div class="intro-in">
+      <div class="intro-text" id="introtext" aria-live="polite"></div>
+      <p class="intro-stat" id="introstat"></p>
+      <div class="choice" id="choice" hidden>
+        <button type="button" id="join">JOIN THE BOTNET</button>
+        <button type="button" class="sleepbtn" id="sleep">STAY ASLEEP</button>
+      </div>
+    </div>
+  </div>
+  <canvas class="rain" id="rain" hidden aria-hidden="true"></canvas>
+</div>
+<div class="asleep" id="asleep" hidden>
+  <div class="corp">
+    <h1>Halcyon Data Systems, Inc.</h1>
+    <p class="tag">Reliable record-keeping since 1979</p>
+    <div class="uc">This page is under construction</div>
+    <p>Welcome to our web site! Halcyon Data Systems provides accounting and ledger services to businesses of every size.</p>
+    <p>There is nothing unusual happening here. All systems are operating normally.</p>
+    <p class="nav"><span>Home</span> | <span>About Us</span> | <span>Services</span> | <span>Contact</span></p>
+    <hr>
+    <p class="small">You are visitor number <span class="counter" id="counter">000000</span></p>
+    <p class="small">Best viewed in 800 x 600. Last updated 03/14/1999.</p>
+  </div>
+  <button type="button" class="wake" id="wake" aria-label="Go back in"><i></i><span id="wakemsg"></span></button>
 </div>
 <div class="toasts" id="toasts" aria-live="polite"></div>
 <script src="/matrix.js"></script>

@@ -3,8 +3,8 @@
 const crypto = require('crypto');
 const chain = require('../chain.js');
 const key = () => chain.b58encode(crypto.randomBytes(32));
-function makeChain() {
-  const mint = key(), dev = key(), sold = 0.4;
+function makeChain(opts = {}) {
+  const mint = key(), dev = key(), sold = opts.sold || 0.4;
   const vTok = BigInt(Math.round((1073000000 - sold * 793100000) * 1e6)), rTok = BigInt(Math.round(793100000 * (1 - sold) * 1e6));
   const vSol = BigInt(Math.round(30 * 1073000000 / Number(vTok / 1000000n) * 1e9)), rSol = vSol - 30000000000n;
   const curve = Buffer.alloc(81); curve.writeBigUInt64LE(vTok, 8); curve.writeBigUInt64LE(vSol, 16); curve.writeBigUInt64LE(rTok, 24); curve.writeBigUInt64LE(rSol, 32); curve.writeBigUInt64LE(1000000000000000n, 40); curve[48] = 0; chain.b58decode(dev).copy(curve, 49);

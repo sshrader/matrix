@@ -341,3 +341,45 @@ summary { cursor: pointer; color: var(--ph); }
   .cipher canvas { aspect-ratio: 4 / 1; max-height: 110px; width: 100%; }
 }
 @media (max-width: 860px) { .deck { align-content: start; } }
+
+/* ---------- the wake-up intro ---------- */
+.intro { position: absolute; inset: 0; z-index: 8; background: #000; display: flex; align-items: center; justify-content: center; padding: 32px; }
+.intro-in { width: 100%; max-width: 760px; }
+.intro-text p { margin: 0 0 14px; font: clamp(30px, 4.6vw, 52px)/1.1 var(--disp); color: var(--ph-hot); text-shadow: 0 0 10px rgba(212,255,224,.7), 0 0 34px rgba(125,255,166,.35); }
+.intro-text p.quiet { color: var(--ph); }
+.intro-stat { min-height: 1.5em; margin: 22px 0 0; color: var(--ph-dim); font-size: 15px; }
+.choice { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 34px; animation: toastin .5s ease-out; }
+.choice button { font-size: 30px; padding: 14px 26px; }
+.choice .sleepbtn { background: transparent; color: #8a8a8a; border-color: #555; box-shadow: none; text-shadow: none; }
+.choice .sleepbtn:hover { background: #1a1a1a; color: #bbb; }
+.intro .skip { position: absolute; top: 16px; right: 18px; font: 14px var(--body); background: transparent; border: 0; box-shadow: none; color: var(--ph-dim); text-shadow: none; padding: 6px; z-index: 1; }
+.intro .skip:hover { color: var(--ph); background: transparent; }
+.rain { position: absolute; inset: 0; z-index: 8; width: 100%; height: 100%; pointer-events: none; transition: opacity .5s; }
+.rain.fade { opacity: 0; }
+
+/* ---------- the page you see if you stay asleep ---------- */
+.asleep { position: fixed; inset: 0; z-index: 12; background: #d4d0c8; color: #000; overflow: auto; font: 16px/1.4 'Times New Roman', Times, serif; text-shadow: none; padding: 40px 16px; }
+.corp { max-width: 620px; margin: 0 auto; background: #fff; border: 2px outset #eee; padding: 24px 30px; }
+.corp h1 { margin: 0; font: bold 30px 'Times New Roman', Times, serif; color: #000080; }
+.corp .tag { margin: 2px 0 16px; font-style: italic; color: #444; }
+.corp .uc { padding: 8px; margin-bottom: 16px; text-align: center; font: bold 14px Arial, sans-serif; background: #ffd800; border: 3px dashed #000; }
+.corp .nav span { color: #0000ee; text-decoration: underline; cursor: default; }
+.corp hr { border: 0; border-top: 2px groove #ccc; margin: 18px 0; }
+.corp .small { font-size: 13px; color: #333; margin: 4px 0; }
+.counter { font: bold 14px 'Courier New', monospace; background: #000; color: #0f0; padding: 1px 4px; letter-spacing: 2px; }
+.wake { position: fixed; right: 18px; bottom: 18px; display: flex; align-items: center; gap: 8px; background: #000; border: 0; box-shadow: none; padding: 6px 8px; cursor: pointer; }
+.wake:hover { background: #000; }
+.wake i { width: 10px; height: 16px; background: #7dffa6; box-shadow: 0 0 8px #7dffa6; animation: blink 1s steps(1) infinite; }
+.wake span { font: 18px/1 var(--disp); color: #7dffa6; }
+.wake span:empty { display: none; }
+
+/* ---------- the next log, decrypting ---------- */
+.logent.decrypting { border-color: var(--ph-dim); border-style: solid; }
+.logent.decrypting pre { color: var(--ph); }
+.logent.decrypting pre .x { color: var(--ph-faint); }
+.logent .pct { color: var(--amber); }
+@media (max-width: 860px) {
+  .intro { position: fixed; z-index: 9; padding: 22px; }
+  .rain { position: fixed; z-index: 9; }
+  .choice button { font-size: 24px; padding: 12px 18px; width: 100%; }
+}

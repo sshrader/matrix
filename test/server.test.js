@@ -141,6 +141,7 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   process.env.BREACH_LEVEL = '3';
   const logs3 = await (await fetch(base + '/api/logs')).json();
   check('levels open up to the breach level', logs3.level === 3 && logs3.logs[3].text.includes('FIREWALL 3') && logs3.logs[4].text === undefined);
+  check('only the next sealed log carries a partial', typeof logs3.logs[4].partial === 'string' && logs3.logs.slice(5).every((l) => l.partial === undefined) && !logs3.logs[4].partial.includes('Only the core is left'));
   delete process.env.BREACH_LEVEL;
   check('an open level stays open', (await (await fetch(base + '/api/logs')).json()).level === 3);
   const lvb = await (await fetch(base + '/api/live')).json();

@@ -218,7 +218,7 @@ let LAST_SNAP = null;
 async function liveSnap() {
   const snap = await feed.get(currentCoin());
   const b = breachLevel(snap);
-  snap.breach = Object.assign(lore.breachOf(snap, b.level), { operators: operatorCount(), nodes: snap.holders ? snap.holders.count : null });
+  snap.breach = Object.assign(lore.breachOf(snap, b.level), { operators: operatorCount(), nodes: snap.holders ? snap.holders.count : null, nextPct: Math.round(lore.towardNext(b.level, snap) * 100) });
   LAST_SNAP = snap;
   return { snap, b };
 }
@@ -228,9 +228,9 @@ async function liveApi(req, res) {
 }
 async function logsApi(req, res) {
   if (limited('live:' + clientIp(req), 1500)) return send(res, 429, { error: 'Too many requests.' });
-  let level = 0, at = null;
-  try { const r = await liveSnap(); level = r.b.level; at = r.b.at; } catch (e) { console.error(e); }
-  send(res, 200, { level, logs: lore.logsFor(level, at) });
+  let level = 0, at = null, tease = null;
+  try { const r = await liveSnap(); level = r.b.level; at = r.b.at; tease = lore.teaser(level, r.snap); } catch (e) { console.error(e); }
+  send(res, 200, { level, logs: lore.logsFor(level, at, tease) });
 }
 
 // ---- share pages and link-preview images ----

@@ -16,4 +16,15 @@ assert.deepStrictEqual([b.stage, b.firewalls, b.next.id, b.next.need], ['curve',
 const logs = lore.logsFor(2, null);
 assert.ok(logs[2].text && logs[3].text === undefined && logs.length === 10, 'sealed logs carry no text');
 assert.ok(lore.LEVELS.every((l, i) => l.id === i), 'level ids are in order');
+// The next log decrypts as the curve approaches it, never past 75%, and hidden letters never leave the server.
+const t0 = lore.teaser(2, { coin: {}, curve: { progress: 40 } }), t5 = lore.teaser(2, { coin: {}, curve: { progress: 50 } }), t9 = lore.teaser(2, { coin: {}, curve: { progress: 59.9 } });
+const shown = (t) => (t.partial.match(/[^\s\u2591]/g) || []).length, total = (t) => (t.partial.match(/\S/g) || []).length;
+assert.strictEqual(t5.id, 3); assert.strictEqual(t5.pct, 50);
+assert.strictEqual(shown(t0), 0, 'nothing shown at the last level');
+assert.ok(Math.abs(shown(t5) / total(t5) - 0.5) < 0.02, 'half shown halfway');
+assert.ok(shown(t9) / total(t9) <= 0.75 + 1e-9, 'capped at 75%');
+assert.ok(!t9.partial.includes('We cannot find what powers it.'), 'the full last line is not given away');
+assert.deepStrictEqual(lore.teaser(2, { coin: {}, curve: { progress: 50 } }), t5, 'the same letters every time');
+const vt = lore.teaser(5, { coin: {}, curve: { progress: 100, complete: true }, mcapUsd: 125000 });
+assert.strictEqual(vt.pct, 50, 'vault 1 halfway at $125K');
 console.log('Lore passes');

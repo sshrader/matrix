@@ -170,7 +170,7 @@
     return 'MF-7 is fully breached. Chapter 2 is sealed.';
   }
   function apply(d) {
-    D = d;
+    D = d; feedRain(d);
     if (d && d.coin) {
       coin = d.coin;
       var pb = $('payload'); pb.textContent = coin.symbol ? '$' + coin.symbol : 'payload'; pb.hidden = false;
@@ -178,6 +178,88 @@
     var b = d && d.breach;
     if (!running) cipherTarget = b ? b.cipher : 0;
     drawWalls(b); drawNodes(b, d && d.trades);
+  }
+
+  /* ---------- falling characters, cut from the coin's real transaction signatures and wallets ---------- */
+  var rainPool = '';
+  function feedRain(d) {
+    var t = (d && d.trades) || [], s = t.map(function (x) { return x.sig + x.wallet.replace('…', ''); }).join('');
+    if (d && d.coin) s += d.coin.mint;
+    if (s.length > 40) rainPool = s;
+  }
+  function rain(ms) {
+    var c = $('rain');
+    if (calm || !ms) return Promise.resolve();
+    c.hidden = false; c.classList.remove('fade');
+    var dpr = window.devicePixelRatio || 1, W = c.clientWidth || window.innerWidth, H = c.clientHeight || window.innerHeight;
+    c.width = Math.round(W * dpr); c.height = Math.round(H * dpr);
+    var x = c.getContext('2d'); x.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var size = W < 600 ? 15 : 19, cols = Math.ceil(W / size), rows = Math.ceil(H / size), heads = [], pool = rainPool || B58, k = rnd(pool.length);
+    // Drops sit on a grid and start near the top, so the screen fills within half a second.
+    for (var i = 0; i < cols; i++) heads.push({ row: -rnd(Math.ceil(rows * 0.35)), every: 22 + rnd(40), acc: 0 });
+    x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+    var t0 = performance.now(), last = t0;
+    return new Promise(function (done) {
+      (function tick(now) {
+        var dt = Math.min(50, now - last); last = now;
+        x.fillStyle = 'rgba(0,0,0,0.09)'; x.fillRect(0, 0, W, H);
+        x.font = size + 'px VT323, monospace'; x.textBaseline = 'top';
+        for (var i = 0; i < cols; i++) {
+          var h = heads[i]; h.acc += dt;
+          while (h.acc >= h.every) {
+            h.acc -= h.every;
+            if (h.row >= 0) { x.fillStyle = '#000'; x.fillRect(i * size, h.row * size, size, size); x.fillStyle = '#5fd68a'; x.fillText(h.ch || '0', i * size, h.row * size); }
+            h.row++;
+            h.ch = pool[k++ % pool.length];
+            if (h.row >= 0) { x.fillStyle = '#000'; x.fillRect(i * size, h.row * size, size, size); x.fillStyle = '#e8fff0'; x.fillText(h.ch, i * size, h.row * size); }
+            if (h.row > rows + rnd(rows)) h.row = -rnd(8);
+          }
+        }
+        if (now - t0 < ms) requestAnimationFrame(tick);
+        else { c.classList.add('fade'); setTimeout(function () { c.hidden = true; c.classList.remove('fade'); }, 520); done(); }
+      })(t0);
+    });
+  }
+
+  /* ---------- the wake-up intro: once per visitor, then straight to the console ---------- */
+  function typeInto(box, text, cls, cps) {
+    var p = document.createElement('p'); if (cls) p.className = cls; box.appendChild(p);
+    if (skip || calm) { p.textContent = text; return Promise.resolve(); }
+    var i = 0;
+    return new Promise(function (ok) {
+      var iv = setInterval(function () { i++; p.textContent = text.slice(0, i) + (i < text.length ? '\u2588' : ''); if (i >= text.length || skip) { p.textContent = text; clearInterval(iv); ok(); } }, 1000 / (cps || 22));
+    });
+  }
+  function intro() {
+    return new Promise(function (done) {
+      var box = $('intro'), txt = $('introtext'), over = false;
+      txt.textContent = ''; $('introstat').textContent = ''; $('choice').hidden = true; box.hidden = false; skip = false;
+      function finish() { if (over) return; over = true; store.set('woke', 1); skip = false; box.hidden = true; $('asleep').hidden = true; done(); }
+      function goIn() { if (over) return; $('asleep').hidden = true; rain(1900); setTimeout(finish, 650); }
+      $('introskip').onclick = finish;
+      $('join').onclick = goIn;
+      $('wake').onclick = goIn;
+      $('sleep').onclick = function () {
+        $('asleep').hidden = false; box.hidden = true;
+        $('counter').textContent = ('000000' + Math.max(1, (D && D.breach && D.breach.operators) || 1)).slice(-6);
+        var m = $('wakemsg'); m.textContent = '';
+        setTimeout(function () { if (!$('asleep').hidden) m.textContent = 'operator?'; }, 6000);
+      };
+      intro.skip = finish;
+      (async function () {
+        await wait(700);
+        await typeInto(txt, 'Operator.', '', 14); await wait(900);
+        await typeInto(txt, 'You were not supposed to find this machine.', '', 24); await wait(700);
+        await typeInto(txt, 'It has been running since 1979.', 'quiet', 24); await wait(500);
+        await typeInto(txt, 'It has been waiting for you.', '', 20); await wait(800);
+        var d = await firstData, b = d && d.breach;
+        if (over) return;
+        $('introstat').textContent = !b || b.stage === 'idle' ? 'The breach has not started. You would be early.'
+          : b.stage === 'curve' ? 'MF-7 is ' + b.cipher.toFixed(1) + '% broken. ' + (b.nodes ? fmt(b.nodes) + ' nodes are already inside.' : 'The botnet is already inside.')
+            : 'The core is already open. The vaults are next.';
+        $('choice').hidden = false; $('join').focus();
+      })();
+    });
   }
 
   /* ---------- the run: your node joins the botnet ---------- */
@@ -260,6 +342,7 @@
   $('close').addEventListener('click', function () { $('grant').hidden = true; $('cmd').focus(); });
   $('payload').addEventListener('click', grant);
   document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('intro').hidden && intro.skip) { intro.skip(); return; }
     if (e.key === 'Escape') { if (!$('grant').hidden) { $('grant').hidden = true; $('cmd').focus(); } else if (running) { skip = true; skipped = true; } }
   });
 
@@ -279,7 +362,7 @@
       var b = d.breach;
       // A level falling is the big moment: flicker, a banner, and a new log.
       if (b && seenLevel != null && b.level > seenLevel && !running) {
-        flicker(); setTimeout(flicker, 300);
+        rain(1500); flicker(); setTimeout(flicker, 300);
         out('!!! ' + (b.names ? b.names[b.level] : 'level ' + b.level).toUpperCase() + ' BREACHED. new log recovered. type logs', 'big alert');
         if (window.MF_APPS) window.MF_APPS.kit.toast('New log recovered: ' + (b.names ? b.names[b.level] : ''));
       }
@@ -354,7 +437,8 @@
     sudo: function () { out('MF-7 does not recognise sudo. it predates it.', 'w'); },
     clear: function () { log.textContent = ''; },
     exit: function () { out('connection held open. MF-7 is still running.', 'd'); },
-    apps: function () { COMMANDS.help(); }
+    apps: function () { COMMANDS.help(); },
+    wake: function () { if (running) return; intro().then(run); }
   };
   $('prompt').addEventListener('submit', function (e) {
     e.preventDefault();
@@ -375,5 +459,6 @@
 
   drawWalls(null); layDots(0);
   requestAnimationFrame(frame);
-  run();
+  firstData.then(function (d) { if (d) feedRain(d); });
+  (!store.get('woke', 0) || /[?&]intro\b/.test(location.search) ? intro() : Promise.resolve()).then(run);
 })();
