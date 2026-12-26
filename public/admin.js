@@ -61,6 +61,7 @@
     $('net').textContent = main ? 'Solana mainnet' : 'Solana devnet'; $('net').className = main ? 'h' : '';
     $('air').hidden = main;
     $('buyhint').textContent = '0 to ' + st.maxBuy + ' SOL';
+    if ($('afterhint')) $('afterhint').textContent = main ? 'Opens a new tab when the coin is live' : 'Mainnet only: GMGN and Padre do not list devnet coins';
     if (PUB) { drawVenue(); recent(); return; }
     $('platid').textContent = st.ownPlatform ? st.platformId : 'not set, using Raydium\'s platform';
     drawVenue();
@@ -178,6 +179,7 @@
     var links = main ? [
       [where === 'pump' ? 'pump.fun' : 'Raydium', (where === 'pump' ? 'https://pump.fun/coin/' : 'https://raydium.io/launchpad/token/?mint=') + mint],
       ['GMGN', 'https://gmgn.ai/sol/token/' + mint],
+      ['Padre', 'https://trade.padre.gg/trade/solana/' + mint],
       ['DexScreener', 'https://dexscreener.com/solana/' + mint],
       ['Solscan', 'https://solscan.io/token/' + mint]
     ] : [['Explorer (devnet)', 'https://explorer.solana.com/address/' + mint + '?cluster=devnet']];
@@ -187,9 +189,18 @@
     return d;
   }
 
-  function resultBox(r, session, step, where) {
+  // "After launch": a trading site to open the new coin on. The tab opens on the Launch click (browsers allow that), and is
+  // pointed at the coin once it exists.
+  var SITES = { gmgn: { name: 'GMGN', url: 'https://gmgn.ai/sol/token/' }, padre: { name: 'Padre', url: 'https://trade.padre.gg/trade/solana/' } };
+  function waitingTab(symbol, site) {
+    var w = null; try { w = window.open('about:blank', '_blank'); } catch (e) { /* blocked */ }
+    if (w) { try { w.document.title = 'Waiting for $' + symbol; w.document.body.style.cssText = 'font:16px monospace;padding:24px;background:#010d05;color:#7dffa6'; w.document.body.textContent = 'Waiting for $' + symbol + ' to launch. Approve it in your wallet; this tab then opens ' + SITES[site].name + '.'; } catch (e2) { /* cross-origin */ } }
+    return w;
+  }
+
+  function resultBox(r, session, step, where, tab, site) {
     var box = el('div', 'result');
-    if (!r.ok && !r.unknown) { box.classList.add('bad'); box.textContent = '$' + r.symbol + ' did not launch: ' + r.error; return box; }
+    if (!r.ok && !r.unknown) { box.classList.add('bad'); box.textContent = '$' + r.symbol + ' did not launch: ' + r.error; if (tab) { try { tab.close(); } catch (e) { /* gone */ } } return box; }
     var M = r.mint, main = st.cluster === 'mainnet';
     box.appendChild(el('p', 'h', r.ok ? '$' + r.symbol + ' is live.' : '$' + r.symbol + ' is not confirmed yet. Check Explorer before launching it again.'));
     box.appendChild(el('code', null, M));
@@ -219,6 +230,12 @@
         try { r.splitSignature = await window.MatrixLaunch.addPumpSplit({ cluster: st.cluster, wallet: phantom(), user: pubkey, platform: st.pump, mint: M }, step); fix.remove(); list(); } catch (e) { console.error(e); fix.disabled = false; }
       };
     } else if (r.signature) list();
+    if (site && SITES[site]) {
+      var to = SITES[site], gu = to.url + M, opened = false;
+      try { if (tab && !tab.closed) { try { tab.opener = null; } catch (e7) { /* fine */ } tab.location.href = gu; opened = true; } } catch (e5) { /* blocked */ }
+      var ga = el('a', 'sm golink', opened ? to.name + ' opened in a new tab. Open it again' : 'Open on ' + to.name); ga.href = gu; ga.target = '_blank'; ga.rel = 'noopener'; acts.appendChild(ga);
+      if (!opened) box.appendChild(el('p', 'd', 'Your browser did not open ' + to.name + ' by itself (pop-ups are often blocked). Press the button, and allow pop-ups for this site.'));
+    }
     return box;
   }
 
@@ -228,6 +245,8 @@
     if (!window.MatrixLaunch) { alert(NOCODE); return; }
     $('results').textContent = '';
     var step = stepper($('log')), session = null, sent = false, where = venue;
+    var site = $('after') && st.cluster === 'mainnet' && SITES[$('after').value] ? $('after').value : '';
+    var tab = site ? waitingTab(sym(), site) : null;
     running = true; $('go').disabled = $('rev').disabled = true; drawVenue();
     try {
       if (!pubkey) { await connect(); if (!pubkey) return; }
@@ -246,11 +265,12 @@
       var coins = [{ id: md.json.id, name: $('nm').value.trim(), symbol: sym(), uri: md.json.uri, buySol: +buy() }];
       var results = await window.MatrixLaunch.launchBatch({ venue: where, platform: st.pump, cluster: st.cluster, wallet: p, user: pubkey, programId: st.program, platformId: st.platformId, coins: coins }, step);
       sent = results.some(function (r) { return r.ok || r.unknown; });
-      results.forEach(function (r) { $('results').appendChild(resultBox(r, session, step, where)); });
+      results.forEach(function (r) { $('results').appendChild(resultBox(r, session, step, where, tab, site)); tab = null; });
       $('review').hidden = true;
     } catch (e) { console.error(e); step('Stopped')('err', (e && e.message) || 'The launch stopped.'); }
     finally {
       if (session && !sent) post(API + '/release', {}, session);
+      if (tab) { try { tab.close(); } catch (e) { /* gone */ } }
       running = false; $('go').disabled = $('rev').disabled = false; drawVenue();
     }
   });
