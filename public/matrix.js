@@ -303,7 +303,7 @@
       [['status', 'where the breach stands'], ['logs', 'what we have recovered from MF-7'], ['whoami', 'your operator number'], ['ca', 'the contract address'],
        ['price', 'price, market cap, curve'], ['scan', 'safety scan of the coin'], ['tape on|off', 'live packets and traces in this log'], ['run', 'rejoin from the top']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
       out('programs:', 'h');
-      [['live', 'breach status'], ['hands', 'hold the connection'], ['crack', 'crack a firewall'], ['snipe', 'intercept packets'], ['mine', 'compute a block'], ['scores', 'operators and badges']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
+      [['live', 'breach status'], ['snipe', 'intercept packets'], ['mine', 'compute a block'], ['scores', 'operators and badges']].forEach(function (c) { out('  ' + pad(c[0], 12) + c[1], 'd'); });
       out('also: about, clear, ls. Esc skips the run or closes a program.', 'd');
     },
     run: function () { if (running) out('already running. Esc to skip.', 'w'); else run(); },

@@ -236,8 +236,6 @@ async function logsApi(req, res) {
 // ---- share pages and link-preview images ----
 const esc = (v) => String(v).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const SHARE = {
-  hands: { min: 100, max: 100000, big: (v) => (v / 100).toFixed(2) + 'x', line: (n) => n + ' held the connection' },
-  crack: { min: 1, max: 20000, big: (v) => v.toLocaleString('en-US'), line: (n) => n + ' cracked a firewall' },
   snipe: { min: 1, max: 2000000, big: (v) => v.toLocaleString('en-US'), line: (n) => n + ' intercepted packets' },
   mine: { min: 3, max: 8, big: (v) => '0'.repeat(v) + '\u2026', line: (n) => n + ' computed a block' },
 };
@@ -523,7 +521,7 @@ async function rpcProxy(req, res, cluster) {
 
 // ---- public leaderboard for the dock games. Scores come from the browser, so this is for fun, not proof. ----
 const SCORE_FILE = path.join(DATA_DIR, 'scores.json');
-const GAMES = { crack: 20000, snipe: 2000000, hands: 100000 }; // highest believable score for each
+const GAMES = { snipe: 2000000 }; // highest believable score for each
 const BAD_NAME = /nigg|fag|hitler|nazi|rape|kike|chink|cunt/i;
 function loadScores() { try { return JSON.parse(fs.readFileSync(SCORE_FILE, 'utf8')); } catch (e) { return {}; } }
 function scoresApi(req, res) {

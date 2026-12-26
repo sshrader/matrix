@@ -80,13 +80,11 @@ Under the status bar, next to `breach status` and `logs`, open from a button or 
 
 | Program | What it is |
 |---|---|
-| hold the connection | Press and hold to stay connected to MF-7; let go to bank your data. Fake trace scares try to shake you out, and the real trace comes at a random point (a 3% house edge, like a crash game). |
-| crack a firewall | A memory-dump password hack. Click a word to guess; a wrong guess shows how many letters are in the right place. Bracket pairs like `(..)` remove a wrong word or give attempts back. Three difficulties. |
 | compute a block | Real SHA-256 proof-of-work in a Web Worker (`public/miner-worker.js`), checked against the browser's own SHA-256. Each block links to the last one, so players build their own chain (kept in the browser). |
 | intercept packets | A 45-second arcade game: grab big packets before they reach the MF-7 core and skip the red trace packets. |
 | curve lab (terminal only: `curve`) | Real point addition and multiplication on y² = x³ + 7 over a small field, with the working shown, plus a find-k discrete log puzzle. |
 | keyspace (terminal only: `keyspace`) | How long guessing a 256-bit key would take, with a slider for guesses per second. |
-| operators | The shared top ten for diamond hands, crack and snipe, and the player's badges (kept in their browser). |
+| operators | The shared top ten for intercept packets, and the player's badges (kept in their browser). |
 
 Scores are kept in `DATA_DIR/scores.json` (the `/data` volume on Railway). They are sent by the browser, so they are for fun, not proof: each address can post 40 an hour, handles are 2 to 12 letters, digits, `-` or `_`, and impossible scores are refused.
 

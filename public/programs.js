@@ -1,4 +1,4 @@
-// The dock programs: crack a firewall, compute a block, intercept packets, curve lab, keyspace, operators.
+// The dock programs: compute a block, intercept packets, curve lab, keyspace, operators.
 // Everything is local and made up except the SHA-256 in the miner and the curve arithmetic, which are real.
 (function () {
   'use strict';
@@ -22,17 +22,12 @@
   function toast(t) { var d = el('div', 'toast', t); $('toasts').appendChild(d); setTimeout(function () { d.remove(); }, 4200); }
   var BADGES = [
     ['breach', 'Joined the botnet', 'Watch your node join, start to finish'],
-    ['crack', 'Firewall cracked', 'Crack any firewall'],
-    ['crack9', 'Deep crack', 'Crack a hard firewall'],
-    ['oneshot', 'Lucky guess', 'Crack a firewall on the first try'],
     ['miner', 'Block computed', 'Compute a block'],
     ['miner6', 'Serious hashpower', 'Compute a block at difficulty 6 or more'],
     ['chain', 'Chain of five', 'Compute five blocks on your node\'s chain'],
     ['sniper', 'Packet sniffer', 'Score 25,000 intercepting packets'],
     ['dlog', 'Discrete log', 'Find k in curve lab without brute force'],
     ['vast', 'Too big to guess', 'Max out the attacker in keyspace'],
-    ['hands10', 'Ghost in the wire', 'Disconnect at 10x or more holding the connection'],
-    ['rugged', 'Traced', 'Get traced while holding the connection'],
     ['scanner', 'Did your research', 'Run the safety scan on the coin'],
     ['reader', 'Read the logs', 'Open every log recovered so far']
   ];
@@ -105,182 +100,6 @@
   $('winclose').addEventListener('click', function () { close(); $('cmd').focus(); });
   // Esc closes a program before the terminal sees it.
   window.addEventListener('keydown', function (e) { if (e.key === 'Escape' && current) { e.stopPropagation(); close(); $('cmd').focus(); } }, true);
-
-  /* =====================================================================
-     crack a firewall: a memory-dump password hack
-     ===================================================================== */
-  var WORDS = ('BLOCK CHAIN TOKEN NONCE ASSET MINER STAKE SHARD PROOF VAULT WHALE ORDER CURVE PRIME FIELD CACHE NODES RELAY QUBIT PHASE SPEND TRADE SWAPS BURNS MINTS FORKS PAIRS LOGIC CRYPT ' +
-    'BITCOIN LEDGERS WALLETS ORACLES SATOSHI MINTING STAKING HASHING SIGNERS BRIDGES ROLLUPS FAUCETS MEMPOOL GENESIS ADDRESS PRIVATE QUANTUM LATTICE ENTROPY CIPHERS KEYPAIR SHARDED BLOCKED ' +
-    'SIGNATURE BLOCKHASH VALIDATOR LIQUIDITY MULTISIGS EXCHANGES ALGORITHM CHECKSUMS CONSENSUS RECOVERED ENCRYPTED DECRYPTED CUSTODIAN TIMESTAMP KEYSTORES COLDSTORE BACKDOORS MAINFRAME EXPLOITED INJECTION PROTOCOLS OVERFLOWS').split(' ');
-  var LEVELS = { easy: { len: 5, words: 13, base: 1000, label: 'easy' }, medium: { len: 7, words: 12, base: 2500, label: 'medium' }, hard: { len: 9, words: 11, base: 5000, label: 'hard' } };
-  var JUNK = '!@#$%^&*-_=+|\\;:\'",./?~`', PAIRS = ['()', '[]', '{}', '<>'], ROWS = 16, COLS = 12, TOTAL = ROWS * COLS * 2;
-  function likeness(a, b) { var n = 0; for (var i = 0; i < a.length; i++) if (a[i] === b[i]) n++; return n; }
-
-  APPS.crack = {
-    title: 'crack a firewall', sub: 'One of MF-7\'s firewall nodes. Find its password in the memory dump. Wrong guesses show how many letters are in the right place.',
-    run: function (body) {
-      var level = store.get('crackLevel', 'easy'), timers = [], P = null;
-      var wrap = el('div', 'ck');
-      var head = el('div', 'ck-head'), seg = el('div', 'seg');
-      Object.keys(LEVELS).forEach(function (k) { var b = btn(LEVELS[k].label, 'ghost sm', function () { level = k; store.set('crackLevel', k); build(); }); b.dataset.k = k; seg.appendChild(b); });
-      seg.appendChild(btn('New node', 'ghost sm', function () { build(); }));
-      head.appendChild(seg);
-      var info = el('div', 'ck-info'); head.appendChild(info);
-      var grid = el('div', 'ck-grid'), dump = el('div', 'dump'), side = el('div', 'ck-side'), log = el('div', 'cklog');
-      var form = el('form', 'ck-form'), inp = el('input'); inp.type = 'text'; inp.placeholder = 'or type a word'; inp.setAttribute('aria-label', 'Type a password guess'); inp.autocomplete = 'off'; inp.spellcheck = false;
-      form.appendChild(inp); form.appendChild(btn('Try', 'sm')); form.lastChild.type = 'submit';
-      side.appendChild(log); side.appendChild(form);
-      grid.appendChild(dump); grid.appendChild(side);
-      wrap.appendChild(head); wrap.appendChild(grid); body.appendChild(wrap);
-      var result = el('div', 'ck-result'); result.hidden = true; wrap.appendChild(result);
-
-      function say(t, cls) { var p = el('p', cls || '', t); log.appendChild(p); while (log.childNodes.length > 60) log.removeChild(log.firstChild); log.scrollTop = log.scrollHeight; }
-      function drawInfo() {
-        info.textContent = '';
-        info.appendChild(el('p', 'h', 'MF-7 firewall node, lock v3.2'));
-        info.appendChild(el('p', null, 'Node  ' + P.target));
-        info.appendChild(el('p', null, 'Data  ' + fmt(P.balance, 0) + ' MB of HALCYON records'));
-        var t = el('p', null, 'Attempts left  '), boxes = el('span', 'tries');
-        boxes.textContent = Array(P.tries + 1).join('\u25A0 ') + Array(5 - P.tries).join('\u25A1 ');
-        t.appendChild(boxes); info.appendChild(t);
-        [].forEach.call(seg.children, function (b) { if (b.dataset.k) b.classList.toggle('on', b.dataset.k === level); });
-      }
-
-      function build() {
-        timers.forEach(clearTimeout); timers = [];
-        var L = LEVELS[level], pool = shuffle(WORDS.filter(function (w) { return w.length === L.len; }));
-        var pw = pool.pop();
-        pool.sort(function (x, y) { return likeness(y, pw) - likeness(x, pw); });
-        var words = [pw].concat(pool.slice(0, 5), shuffle(pool.slice(5)).slice(0, L.words - 6));
-        var chars = [], toks = [], tokens = [];
-        for (var i = 0; i < TOTAL; i++) { chars.push(JUNK[rnd(JUNK.length)]); toks.push(-1); }
-        var free = function (s, n) { for (var j = Math.max(0, s - 1); j <= Math.min(TOTAL - 1, s + n); j++) if (toks[j] !== -1) return false; return true; };
-        words.forEach(function (w) {
-          for (var tries = 0; tries < 400; tries++) {
-            var s = rnd(TOTAL - w.length);
-            if (!free(s, w.length)) continue;
-            var id = tokens.length; tokens.push({ type: 'word', word: w, start: s, len: w.length });
-            for (var j = 0; j < w.length; j++) { chars[s + j] = w[j]; toks[s + j] = id; }
-            return;
-          }
-        });
-        // Bracket pairs on one row: each removes a wrong word or gives the attempts back.
-        for (var b = 0, tries2 = 0; b < 5 && tries2 < 300; tries2++) {
-          var n = 2 + rnd(4), r = rnd(ROWS * 2), c = rnd(COLS - n + 1), s2 = r * COLS + c, ok = true;
-          for (var j2 = s2; j2 < s2 + n; j2++) if (toks[j2] !== -1) ok = false;
-          if (!ok) continue;
-          var pr = PAIRS[rnd(4)], id2 = tokens.length; tokens.push({ type: 'br', start: s2, len: n });
-          chars[s2] = pr[0]; chars[s2 + n - 1] = pr[1];
-          for (j2 = s2; j2 < s2 + n; j2++) toks[j2] = id2;
-          b++;
-        }
-        P = { pw: pw, chars: chars, toks: toks, tokens: tokens, tries: 4, guesses: 0, locked: false, done: false, t0: Date.now(),
-          target: pick(B58, 44), balance: 800 + Math.random() * 9000, spans: [] };
-        render(); log.textContent = ''; result.hidden = true; grid.hidden = false;
-        say('> connected to ' + P.target.slice(0, 6) + '…' + P.target.slice(-4), 'd');
-        say('> ' + words.length + ' candidate passwords in memory', 'd');
-        drawInfo(); inp.value = '';
-      }
-      function render() {
-        dump.textContent = ''; P.spans = [];
-        var base = 0xF4A0 + rnd(0x400) * 4;
-        for (var col = 0; col < 2; col++) {
-          var cdiv = el('div', 'col');
-          for (var row = 0; row < ROWS; row++) {
-            var ri = col * ROWS + row, line = el('div');
-            line.appendChild(el('span', 'ad', '0x' + (base + ri * COLS).toString(16).toUpperCase()));
-            for (var k = 0; k < COLS; k++) {
-              var i = ri * COLS + k, s = el('span', 'c', P.chars[i]); s.dataset.i = i;
-              P.spans[i] = s; line.appendChild(s);
-            }
-            cdiv.appendChild(line);
-          }
-          dump.appendChild(cdiv);
-        }
-      }
-      var lit = [];
-      function hover(i) {
-        lit.forEach(function (s) { s.classList.remove('hl'); }); lit = [];
-        if (i == null || !P || P.locked || P.done) return;
-        var t = P.toks[i];
-        if (t >= 0) { var tk = P.tokens[t]; for (var j = tk.start; j < tk.start + tk.len; j++) lit.push(P.spans[j]); }
-        else lit.push(P.spans[i]);
-        lit.forEach(function (s) { s.classList.add('hl'); });
-      }
-      dump.addEventListener('mouseover', function (e) { var s = e.target.closest('.c'); hover(s ? +s.dataset.i : null); });
-      dump.addEventListener('mouseleave', function () { hover(null); });
-      dump.addEventListener('click', function (e) {
-        var s = e.target.closest('.c'); if (!s || !P || P.locked || P.done) return;
-        var t = P.toks[+s.dataset.i];
-        if (t < 0) { say('> ' + s.textContent, 'd'); say('> Error', 'd'); return; }
-        var tk = P.tokens[t];
-        if (tk.type === 'word') guess(tk.word); else bracket(tk, t);
-      });
-      form.addEventListener('submit', function (e) {
-        e.preventDefault(); if (!P || P.locked || P.done) return;
-        var w = inp.value.trim().toUpperCase(); inp.value = '';
-        if (!w) return;
-        var exists = P.tokens.some(function (t) { return t.type === 'word' && t.word === w; });
-        if (!exists) { say('> ' + w, 'd'); say('> No such entry in memory', 'w'); return; }
-        guess(w);
-      });
-      function guess(w) {
-        P.guesses++;
-        say('> ' + w, 'h');
-        if (w === P.pw) { win(); return; }
-        P.tries--;
-        say('> Entry denied', 'r'); say('> Likeness = ' + likeness(w, P.pw) + ' of ' + w.length);
-        drawInfo();
-        if (P.tries <= 0) lock();
-      }
-      function bracket(tk, id) {
-        var s = '';
-        for (var j = tk.start; j < tk.start + tk.len; j++) { s += P.chars[j]; P.toks[j] = -1; }
-        say('> ' + s, 'h');
-        var duds = P.tokens.filter(function (t) { return t.type === 'word' && t.word !== P.pw; });
-        if (duds.length && (P.tries === 4 || Math.random() < 0.75)) {
-          var d = duds[rnd(duds.length)]; d.type = 'dud';
-          for (j = d.start; j < d.start + d.len; j++) { P.chars[j] = '.'; P.spans[j].textContent = '.'; P.spans[j].classList.add('dud'); P.toks[j] = -1; }
-          say('> Dud removed', 'ok');
-        } else { P.tries = 4; say('> Attempts reset', 'ok'); drawInfo(); }
-        hover(null);
-      }
-      function lock() {
-        P.locked = true; hover(null);
-        say('> TERMINAL LOCKED', 'r');
-        var n = 8;
-        (function tick() {
-          if (n === 0) { build(); return; }
-          say('> New node in ' + n, 'd'); n--;
-          timers.push(setTimeout(tick, 1000));
-        })();
-      }
-      function win() {
-        P.done = true; hover(null);
-        var secs = (Date.now() - P.t0) / 1000, L = LEVELS[level];
-        var points = Math.round(L.base + P.tries * 300 + Math.max(0, 600 - secs) * 5);
-        say('> Password accepted', 'ok');
-        badge('crack'); if (level === 'hard') badge('crack9'); if (P.guesses === 1) badge('oneshot');
-        result.textContent = ''; result.hidden = false;
-        result.appendChild(el('p', 'big', 'Firewall open'));
-        var bal = el('p', 'h'), mine = el('p', 'd');
-        result.appendChild(bal); result.appendChild(mine);
-        var total = P.balance, t0 = performance.now();
-        (function drain(now) {
-          var f = calm ? 1 : Math.min(1, (now - t0) / 1600), left = total * (1 - f);
-          bal.textContent = 'Left on the node ' + fmt(left, 0) + ' MB';
-          mine.textContent = 'Pulled to your node ' + fmt(total - left, 0) + ' MB';
-          if (f < 1) requestAnimationFrame(drain);
-        })(t0);
-        result.appendChild(el('p', null, 'Cracked in ' + secs.toFixed(1) + ' s with ' + P.guesses + ' guess' + (P.guesses === 1 ? '' : 'es') + ' on ' + L.label + '. Score ' + fmt(points) + '.'));
-        scoreForm(result, 'crack', points);
-        shareRow(result, 'crack', points, 'Cracked a ' + L.label + ' MF-7 firewall in ' + secs.toFixed(1) + ' s. Score ' + fmt(points));
-        result.appendChild(btn('Next node', 'ghost', build));
-      }
-      build();
-      return function () { timers.forEach(clearTimeout); };
-    }
-  };
 
   /* =====================================================================
      mine a block: real SHA-256 proof-of-work, chained in this browser
@@ -721,15 +540,15 @@
     title: 'operators', sub: 'The top ten operators in each program, and the badges you have on this device.',
     run: function (body) {
       var boards = el('div', 'sc'), mk = function (game, title) { var b = el('div', 'board'); b.appendChild(el('h3', null, title)); var ol = el('ol'); ol.appendChild(el('li', 'd', 'Loading…')); b.appendChild(ol); boards.appendChild(b); return ol; };
-      var handsOl = mk('hands', 'hold the connection'), crackOl = mk('crack', 'crack a firewall'), snipeOl = mk('snipe', 'intercept packets');
+      var snipeOl = mk('snipe', 'intercept packets');
       body.appendChild(boards);
       fetch('/api/scores').then(function (r) { return r.json(); }).then(function (j) {
-        [[handsOl, j.hands, true], [crackOl, j.crack], [snipeOl, j.snipe]].forEach(function (x) {
+        [[snipeOl, j.snipe]].forEach(function (x) {
           var ol = x[0], list = x[1] || []; ol.textContent = '';
           if (!list.length) { ol.appendChild(el('li', 'd', 'No scores yet. Be the first.')); return; }
           list.forEach(function (s) { var li = el('li'); li.appendChild(el('span', null, s.name)); li.appendChild(el('b', null, x[2] ? (s.score / 100).toFixed(2) + 'x' : fmt(s.score))); ol.appendChild(li); });
         });
-      }, function () { handsOl.textContent = crackOl.textContent = snipeOl.textContent = ''; handsOl.appendChild(el('li', 'd', 'The board did not load.')); });
+      }, function () { snipeOl.textContent = ''; snipeOl.appendChild(el('li', 'd', 'The board did not load.')); });
       var got = store.get('badges', {}), grid = el('div', 'badges');
       body.appendChild(el('h3', null, 'Badges, ' + Object.keys(got).length + ' of ' + BADGES.length));
       BADGES.forEach(function (b) { var c = el('div', 'bdg' + (got[b[0]] ? ' got' : '')); c.appendChild(el('b', null, b[1])); c.appendChild(el('span', null, b[2])); grid.appendChild(c); });

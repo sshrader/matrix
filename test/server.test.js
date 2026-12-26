@@ -130,10 +130,10 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   check('a good score is posted', (await sc({ game: 'snipe', name: 'neo', score: 1200 })).json.rank === 1);
   check('a higher score ranks first', (await sc({ game: 'snipe', name: 'trinity', score: 5000 })).json.rank === 1);
   check('an unknown game is refused', (await sc({ game: 'chess', name: 'neo', score: 1 })).status === 400);
-  check('a bad handle is refused', (await sc({ game: 'crack', name: 'n', score: 1 })).status === 400 && (await sc({ game: 'crack', name: '<b>x</b>', score: 1 })).status === 400);
-  check('an impossible score is refused', (await sc({ game: 'crack', name: 'neo', score: 1e9 })).status === 400);
+  check('a bad handle is refused', (await sc({ game: 'snipe', name: 'n', score: 1 })).status === 400 && (await sc({ game: 'snipe', name: '<b>x</b>', score: 1 })).status === 400);
+  check('an impossible score is refused', (await sc({ game: 'snipe', name: 'neo', score: 1e9 })).status === 400 && (await sc({ game: 'crack', name: 'neo', score: 5 })).status === 400);
   const board = await (await fetch(base + '/api/scores')).json();
-  check('the board lists names in order', board.snipe.map((e) => e.name).join() === 'trinity,neo' && Array.isArray(board.crack));
+  check('the board lists names in order', board.snipe.map((e) => e.name).join() === 'trinity,neo' && board.crack === undefined);
 
   // MF-7: logs open with the breach level and stay open; sealed logs never carry their text.
   const logs0 = await (await fetch(base + '/api/logs')).json();
@@ -149,13 +149,12 @@ function check(label, ok, extra) { console.log((ok ? 'PASS ' : 'FAIL ') + label 
   check('operator numbers count up', o1 >= 1 && o2 === o1 + 1);
 
   // Share pages and preview images.
-  check('a hands score posts', (await sc({ game: 'hands', name: 'neo', score: 1240 })).json.rank === 1);
-  const sp = await fetch(base + '/s/hands/1240/neo', { redirect: 'manual' }), sph = await sp.text();
-  check('the share page carries the preview image', sp.status === 200 && sph.includes('/og/hands/1240/neo.png') && sph.includes('12.40x') && sph.includes('summary_large_image'));
-  const img = await fetch(base + '/og/hands/1240/neo.png');
+  const sp = await fetch(base + '/s/snipe/12400/neo', { redirect: 'manual' }), sph = await sp.text();
+  check('the share page carries the preview image', sp.status === 200 && sph.includes('/og/snipe/12400/neo.png') && sph.includes('12,400') && sph.includes('summary_large_image'));
+  const img = await fetch(base + '/og/snipe/12400/neo.png');
   check('the share image is a PNG', img.status === 200 && img.headers.get('content-type') === 'image/png' && Buffer.from(await img.arrayBuffer()).subarray(1, 4).toString() === 'PNG');
-  check('an out-of-range share is refused', (await fetch(base + '/og/hands/999999/neo.png')).status === 404 && (await fetch(base + '/s/chess/5/neo', { redirect: 'manual' })).status === 302);
-  check('a bad name in a share becomes anon', (await (await fetch(base + '/s/crack/500/a')).text()).includes('anon cracked a firewall'));
+  check('an out-of-range share is refused', (await fetch(base + '/og/hands/1240/neo.png')).status === 404 && (await fetch(base + '/s/chess/5/neo', { redirect: 'manual' })).status === 302);
+  check('a bad name in a share becomes anon', (await (await fetch(base + '/s/snipe/500/a')).text()).includes('anon intercepted packets'));
   check('the site preview image is a PNG', (await fetch(base + '/og.png')).headers.get('content-type') === 'image/png');
   const home = await (await fetch(base + '/')).text();
   check('the home page has absolute preview tags', home.includes('content="' + base + '/og.png"') && !home.includes('%ORIGIN%'));
