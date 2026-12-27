@@ -331,7 +331,7 @@
     function live() { return seen && !document.hidden && !covered(); }
     function loop(now) {
       raf = 0;
-      var dt = Math.min(0.05, (now - last) / 1000); last = now;
+      var dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now;
       if (!live()) return;
       step(dt);
       tick += dt; if (tick > 0.2 || dirty) { tick = 0; dirty = false; drawScreens(); }

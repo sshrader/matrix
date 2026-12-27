@@ -252,7 +252,7 @@
         G.txs.push({ lane: lane, x: -w, w: w, amt: amt, kind: kind, label: label, v: 0.6 + Math.random() * 0.6 });
       }
       function loop(now) {
-        var dt = Math.min(0.05, (now - G.last) / 1000); G.last = now; G.t += dt;
+        var dt = Math.max(0, Math.min(0.05, (now - G.last) / 1000)); G.last = now; G.t += dt;
         var speed = 70 + G.t * 3.2;
         G.spawn -= dt; if (G.spawn <= 0) { spawn(); G.spawn = Math.max(0.16, 0.5 - G.t * 0.007); }
         var edge = W - 70;

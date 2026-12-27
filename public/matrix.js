@@ -51,7 +51,7 @@
     var p = add(cls), w = narrow ? 14 : 28, t0 = performance.now();
     return new Promise(function (ok) {
       (function tick(now) {
-        var f = skip || calm ? 1 : Math.min(1, (now - t0) / ms);
+        var f = skip || calm ? 1 : Math.max(0, Math.min(1, (now - t0) / ms));
         var shown = f < 1 ? Math.min(f, Math.pow(f, 1.4) + Math.sin(f * 17) * 0.02) : 1, n = Math.round(shown * w);
         p.textContent = pad(label, narrow ? 0 : 30) + (narrow ? '\n' : '') + '[' + Array(n + 1).join('#') + Array(w - n + 1).join('.') + '] ' + pad(Math.round(shown * 100) + '%', 4);
         log.scrollTop = log.scrollHeight;
